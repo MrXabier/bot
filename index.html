@@ -443,23 +443,42 @@ function capitalEnFecha(historial, fechaObjetivo) {
 // menos capital real al inicio menos lo aportado en medio, sobre una media
 // ponderada por días (igual que en el simulador fiscal) para que una
 // aportación a mitad de mes no infle ni desinfle el % de golpe.
+// Último snapshot del Historial EN o ANTES de una fecha: devuelve {fecha, capital}.
+function snapshotEnFecha(historial, fechaObjetivo) {
+  let mejor = null;
+  for (const h of historial) {
+    const f = parseFechaFlexible(h.Fecha);
+    const c = parseNum(h.CapitalTotalEUR);
+    if (isNaN(f.getTime()) || !c) continue;
+    if (f <= fechaObjetivo && (!mejor || f > mejor.fecha)) mejor = { fecha: f, capital: c };
+  }
+  return mejor;
+}
+
+// % y € de un mes [inicio, fin). CLAVE: las aportaciones se descuentan según
+// la FECHA DE LOS SNAPSHOTS usados (no según las fechas nominales del mes).
+// Así una aportación apuntada que el Historial (snapshots cada 30 min) aún no
+// refleja NO se resta de un capital que todavía no la incluye (antes daba
+// -1.369 € / -87% al ingresar 1.500 €). Cada aportación cuenta en
+// exactamente un mes, porque el snapshot final de un mes es el inicial del
+// siguiente. Capital medio ponderado por días entre ambos snapshots.
 function pctDeUnMes(aportaciones, historial, inicio, fin, capitalInicioForzado) {
-  const capitalInicio = (capitalInicioForzado !== null && capitalInicioForzado !== undefined)
-    ? capitalInicioForzado : capitalEnFecha(historial, inicio);
-  const capitalFin = capitalEnFecha(historial, fin);
-  if (capitalInicio === null || capitalFin === null) return null;
+  const forzado = capitalInicioForzado !== null && capitalInicioForzado !== undefined;
+  const snapIni = forzado ? { fecha: inicio, capital: capitalInicioForzado } : snapshotEnFecha(historial, inicio);
+  const snapFin = snapshotEnFecha(historial, fin);
+  if (!snapIni || !snapFin || snapFin.fecha <= snapIni.fecha) return null;
 
   const aportacionesEnMes = aportaciones
     .map(a => ({ fecha: parseFechaFlexible(a.Fecha), importe: parseNum(a.Importe) }))
-    .filter(a => a.fecha > inicio && a.fecha <= fin);
+    .filter(a => !isNaN(a.fecha.getTime()) && a.fecha > snapIni.fecha && a.fecha <= snapFin.fecha);
   const totalAportadoMes = aportacionesEnMes.reduce((s, a) => s + a.importe, 0);
-  const ganancia = capitalFin - capitalInicio - totalAportadoMes;
+  const ganancia = snapFin.capital - snapIni.capital - totalAportadoMes;
 
-  const eventos = [{ fecha: inicio, importe: capitalInicio }, ...aportacionesEnMes].sort((a, b) => a.fecha - b.fecha);
+  const eventos = [{ fecha: snapIni.fecha, importe: snapIni.capital }, ...aportacionesEnMes].sort((a, b) => a.fecha - b.fecha);
   let capital = 0, sumaPonderada = 0, diasTotales = 0;
   for (let i = 0; i < eventos.length; i++) {
     const t0 = eventos[i].fecha;
-    const t1 = i + 1 < eventos.length ? eventos[i + 1].fecha : fin;
+    const t1 = i + 1 < eventos.length ? eventos[i + 1].fecha : snapFin.fecha;
     const dias = Math.max((t1 - t0) / 86400000, 0);
     capital += eventos[i].importe;
     sumaPonderada += dias * capital;
