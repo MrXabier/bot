@@ -2,1124 +2,772 @@
 <html lang="es" data-theme="dark">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Panel personal</title>
-<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Bot de Bitcoin</title>
+<script>document.documentElement.dataset.theme = localStorage.getItem('dashboard-theme') || 'dark';</script>
 <style>
-  :root{
-    --bg:#0b0f0d;
-    --panel:#111713;
-    --line:#1e2b23;
-    --ink:#e8efe9;
-    --ink-dim:#7f9186;
-    --green:#3ddc84;
-    --green-dim:#1f5c3f;
-    --amber:#e0a530;
-    --mono:'JetBrains Mono','SF Mono',Consolas,monospace;
-    --sans:'Inter',system-ui,sans-serif;
-  }
-  [data-theme="light"]{
-    --bg:#f4f7f5;
-    --panel:#ffffff;
-    --line:#dde5e0;
-    --ink:#131a15;
-    --ink-dim:#5c6e63;
-    --green:#1f9d5c;
-    --green-dim:#c8f0da;
-    --amber:#b5790f;
-  }
-  *{box-sizing:border-box;margin:0;padding:0;}
-  body{
-    background:var(--bg);
-    color:var(--ink);
-    font-family:var(--sans);
-    padding:28px 20px 60px;
-    transition:background 0.2s, color 0.2s;
-  }
-  .theme-toggle{
-    background:var(--panel);border:1px solid var(--line);color:var(--ink-dim);
-    font-family:var(--mono);font-size:11px;padding:6px 12px;border-radius:4px;
-    cursor:pointer;display:flex;align-items:center;gap:6px;
-  }
-  .theme-toggle:hover{color:var(--ink);border-color:var(--green);}
-  .wrap{max-width:960px;margin:0 auto;}
+:root{
+  --bg:#141415;--panel:#19191b;--panel2:#232325;--line:#2e2e31;--ink:#ededed;--ink-dim:#a1a1a6;
+  --s1:#338ced;--s2:#e76624;--s3:#00a888;--bien:#4cc38a;--mal:#ee6a6e;--aviso:#e0a530;
+  --sans:Inter,system-ui,-apple-system,"Segoe UI",sans-serif;color-scheme:dark;
+}
+[data-theme="light"]{
+  --bg:#fafafa;--panel:#fff;--panel2:#f4f4f5;--line:#e4e4e6;--ink:#171717;--ink-dim:#58585c;
+  --s1:#257de0;--s2:#f47230;--s3:#00b894;--bien:#157a45;--mal:#c8322f;--aviso:#8f5d05;color-scheme:light;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.5 var(--sans);padding:24px 20px 64px}
+.wrap{max-width:1000px;margin:0 auto}
+a{color:var(--s1)}
+header{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:12px 20px;margin-bottom:32px}
+h1{font-size:24px;font-weight:500;line-height:1.25}
+.estado{font-size:14px;color:var(--ink-dim)}
+.botones{display:flex;gap:8px;flex-wrap:wrap}
+.boton{font:500 14px/1 var(--sans);padding:12px 16px;border-radius:8px;border:1px solid var(--line);background:var(--panel);color:var(--ink);text-decoration:none;cursor:pointer}
+.boton,.seg button{transition:background-color .15s,border-color .15s,color .15s}
+.boton:hover,.seg button:hover{background:var(--panel2);color:var(--ink)}
+.boton:active{transform:scale(.98)}
+.boton.fuerte,.boton.fuerte:hover{background:var(--ink);border-color:var(--ink);color:var(--bg)}
+.boton.fuerte:hover{opacity:.9}
+:focus-visible{outline:2px solid var(--s1);outline-offset:2px}
+section{margin-bottom:48px}
+h2{font-size:20px;font-weight:500;margin-bottom:4px}
+h2+.caja{margin-top:12px}
+h3{font-size:16px;font-weight:500;margin-bottom:4px}
+.guia{color:var(--ink-dim);font-size:15px;max-width:70ch;margin-bottom:16px}
+.caja{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:20px;margin-bottom:16px}
+.caja .guia:last-child{margin-bottom:0}
+.cabeza{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;flex-wrap:wrap;margin-bottom:12px}
+.cabeza .guia{margin-bottom:0}
+.lienzo{position:relative;height:280px}
+.leyenda{display:flex;flex-wrap:wrap;gap:4px 20px;font-size:14px;color:var(--ink-dim);margin-bottom:12px}
+.leyenda i{display:inline-block;width:18px;height:0;border-top:3px solid;vertical-align:middle;margin-right:8px;border-radius:2px}
+.leyenda i.guion{border-top:2px dashed}
 
-  header{
-    display:flex;justify-content:space-between;align-items:baseline;
-    border-bottom:1px solid var(--line);
-    padding-bottom:18px;margin-bottom:24px;
-    flex-wrap:wrap;gap:10px;
-  }
-  .brand{display:flex;align-items:baseline;gap:10px;}
-  .brand .dot{width:8px;height:8px;border-radius:50%;background:var(--green);
-    box-shadow:0 0 8px var(--green);display:inline-block;}
-  h1{font-size:15px;font-weight:600;letter-spacing:0.06em;text-transform:uppercase;color:var(--ink-dim);}
-  .status{font-family:var(--mono);font-size:12px;color:var(--green);}
-  .updated{font-family:var(--mono);font-size:11px;color:var(--ink-dim);}
+.suma{display:grid;grid-template-columns:repeat(3,1fr) 1.25fr;background:var(--panel);border:1px solid var(--line);border-radius:12px;overflow:hidden;margin-bottom:16px}
+.suma .valor,.dato .valor{font-variant-numeric:tabular-nums}
+.suma>div{padding:20px}
+.suma>div:last-child{background:var(--panel2);border-left:1px solid var(--line)}
+.suma .nombre,.dato .nombre{font-size:14px;color:var(--ink-dim)}
+.suma .valor{font-size:26px;font-weight:500;line-height:1.3}
+.suma>div:last-child .valor{font-size:36px;line-height:1.15}
+.suma .nota,.dato .nota{font-size:14px;color:var(--ink-dim);margin-top:4px}
 
-  .kpis{
-    display:grid;grid-template-columns:repeat(5,1fr);gap:1px;
-    background:var(--line);border:1px solid var(--line);
-    margin-bottom:24px;
-  }
-  .kpi{background:var(--panel);padding:18px 16px;}
-  .kpi .label{font-size:10px;letter-spacing:0.08em;text-transform:uppercase;color:var(--ink-dim);margin-bottom:8px;}
-  .kpi .value{font-family:var(--mono);font-size:22px;font-weight:600;}
-  .kpi .sub{font-family:var(--mono);font-size:11px;color:var(--ink-dim);margin-top:4px;}
-  .up{color:var(--green);}
-  .down{color:#e05a4e;}
+.datos{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:4px 20px}
+.dato{display:grid;grid-template-columns:220px 140px 1fr;gap:4px 24px;align-items:baseline;padding:16px 0;border-top:1px solid var(--line)}
+.dato:first-child{border-top:0}
+.dato .nombre{font-size:16px;color:var(--ink)}
+.dato .valor{font-size:24px;font-weight:500;line-height:1.2;text-align:right;white-space:nowrap}
+.dato .nota{margin-top:0}
+.escalera{position:relative;height:380px}
+.escalera svg{display:block;cursor:pointer}
+.escalera path{fill:none}
+.lateral{stroke:var(--line);stroke-width:4;stroke-linecap:round}
+.guion{stroke:var(--ink-dim);stroke-width:1;opacity:.6}
+.peldano{stroke-width:4;stroke-linecap:round}
+.peldano.venta{stroke:var(--s1)}
+.peldano.subiendo{stroke:var(--bien)}
+.peldano.compra{stroke:var(--s2)}
+.peldano.elegido{stroke:var(--ink);stroke-width:6}
+.ahora{stroke:var(--ink);stroke-width:2;pointer-events:none}
+.marca{position:absolute;transform:translateY(-50%);font-size:15px;line-height:20px;white-space:nowrap;font-variant-numeric:tabular-nums}
+.marca span{color:var(--ink-dim);font-size:14px}
+.marca.precio{font-weight:600}
+.detalle{min-height:48px;padding-top:12px;border-top:1px solid var(--line)}
+.lista{list-style:none}
+.lista li{padding:10px 0;border-top:1px solid var(--line)}
+.lista li:first-child{border-top:0;padding-top:4px}
+.lista li:last-child{padding-bottom:0}
 
-  .panel{
-    background:var(--panel);border:1px solid var(--line);
-    padding:20px;margin-bottom:20px;
-  }
-  .panel h2{
-    font-size:11px;letter-spacing:0.08em;text-transform:uppercase;color:var(--ink-dim);
-    margin-bottom:16px;display:flex;justify-content:space-between;
-  }
-  canvas{max-height:220px;}
+.tabla{overflow-x:auto;margin:0 -20px;padding:0 20px}
+table{width:100%;border-collapse:collapse;font-size:15px;font-variant-numeric:tabular-nums}
+th{font-weight:500;font-size:14px;color:var(--ink-dim)}
+th,td{padding:10px 0 10px 20px;text-align:right;white-space:nowrap;border-bottom:1px solid var(--line)}
+th:first-child,td:first-child{text-align:left;padding-left:0}
+tbody tr:last-child td{border-bottom:0}
+tr.total td,td b{font-weight:600}
+.mal{color:var(--mal)} .bien{color:var(--bien)} .tenue{color:var(--ink-dim)}
+.seg{display:flex;border:1px solid var(--line);border-radius:8px;overflow:hidden}
+.seg button{font:500 14px/1 var(--sans);padding:12px 16px;border:0;background:var(--panel);color:var(--ink-dim);cursor:pointer}
+.seg button[aria-pressed="true"]{background:var(--panel2);color:var(--ink);box-shadow:inset 0 -2px 0 var(--ink)}
+.fallo{border-color:var(--aviso)}
 
-  table{width:100%;border-collapse:collapse;font-family:var(--mono);font-size:12px;}
-  th{
-    text-align:left;color:var(--ink-dim);font-weight:500;font-size:10px;
-    text-transform:uppercase;letter-spacing:0.05em;
-    padding:8px 10px;border-bottom:1px solid var(--line);
-  }
-  td{padding:9px 10px;border-bottom:1px solid #16201a;}
-  tr:last-child td{border-bottom:none;}
-  .tag{
-    display:inline-block;padding:2px 7px;border-radius:3px;font-size:10px;
-    font-weight:600;letter-spacing:0.03em;
-  }
-  .tag.buy{background:rgba(61,220,132,0.12);color:var(--green);}
-  .tag.sell{background:rgba(224,165,48,0.12);color:var(--amber);}
+.campos{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:16px}
+.campo label{display:block;font-size:14px;font-weight:500;margin-bottom:4px}
+.campo input,.campo select,.extra input{width:100%;font:16px var(--sans);padding:10px 12px;border-radius:8px;border:1px solid var(--line);background:var(--bg);color:var(--ink)}
+.campo small{display:block;font-size:13px;color:var(--ink-dim);margin-top:4px;line-height:1.4}
+.extra{display:grid;grid-template-columns:1fr 1fr auto;gap:8px;margin-bottom:8px;max-width:480px}
+details{margin-top:20px;border-top:1px solid var(--line);padding-top:16px}
+summary{cursor:pointer;font-weight:500;margin-bottom:12px}
 
-  .seg-toggle{display:flex;border:1px solid var(--line);border-radius:4px;overflow:hidden;}
-  .seg-toggle button{
-    background:var(--panel);border:none;color:var(--ink-dim);
-    font-family:var(--mono);font-size:11px;padding:5px 12px;cursor:pointer;
-  }
-  .seg-toggle button.active{background:var(--green-dim);color:var(--green);}
-  .seg-toggle button:hover:not(.active){color:var(--ink);}
-
-  .grid2{display:grid;grid-template-columns:1.4fr 1fr;gap:20px;}
-  @media (max-width:720px){
-    .kpis{grid-template-columns:repeat(2,1fr);}
-    .grid2{grid-template-columns:1fr;}
-  }
-
-  footer{
-    text-align:center;font-family:var(--mono);font-size:10px;color:var(--ink-dim);
-    margin-top:30px;letter-spacing:0.04em;
-  }
-  .placeholder-note{
-    background:rgba(224,165,48,0.08);border:1px solid rgba(224,165,48,0.25);
-    color:var(--amber);font-family:var(--mono);font-size:11px;
-    padding:10px 14px;margin-bottom:20px;
-  }
-  #login-screen{
-    position:fixed;inset:0;background:var(--bg);z-index:999;
-    display:flex;align-items:center;justify-content:center;flex-direction:column;gap:16px;
-  }
-  #login-screen input{
-    background:var(--panel);border:1px solid var(--line);color:var(--ink);
-    font-family:var(--mono);font-size:14px;padding:10px 14px;border-radius:4px;
-    width:220px;text-align:center;
-  }
-  #login-screen button{
-    background:var(--green);color:#0b0f0d;border:none;padding:10px 20px;
-    border-radius:4px;font-family:var(--mono);font-weight:600;cursor:pointer;
-  }
-  #login-error{color:#e05a4e;font-family:var(--mono);font-size:12px;min-height:16px;}
-  #dashboard-content{display:none;}
+#acceso{position:fixed;inset:0;background:var(--bg);z-index:9;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px}
+#acceso input{font:16px var(--sans);padding:12px 14px;border-radius:8px;border:1px solid var(--line);background:var(--panel);color:var(--ink);width:240px;text-align:center}
+#acceso .boton{width:240px}
+[hidden]{display:none!important}
+@media (max-width:760px){
+  body{padding:20px 16px 48px}
+  .suma{grid-template-columns:1fr}
+  .suma>div{padding:16px;display:grid;grid-template-columns:1fr auto;align-items:baseline;gap:0 12px;border-top:1px solid var(--line)}
+  .suma>div:first-child{border-top:0}
+  .suma>div:last-child{border-left:0}
+  .suma .valor,.suma>div:last-child .valor{font-size:22px}
+  .suma .nota{grid-column:1/-1}
+  .datos{padding:4px 16px}
+  .dato{grid-template-columns:1fr auto}
+  .dato .nota{grid-column:1/-1}
+  .caja{padding:16px}.tabla{margin:0 -16px;padding:0 16px}
+  .lienzo{height:240px}
+  #t-final td,#c-final th{font-size:14px;padding-left:8px}
+  #t-final td:first-child{white-space:normal;padding-left:0}
+  .extra{grid-template-columns:1fr auto}
+  .extra input:first-child{grid-column:1/-1}
+}
 </style>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<script>
+// Cálculos comunes del panel (index.html) y del simulador (simulador-fiscal.html).
+// Solo lee datos: el Google Sheet publicado y los precios públicos de Bitvavo.
+'use strict';
+
+const HOJA = 'https://docs.google.com/spreadsheets/d/e/2PACX-1vQd7L9Uy5LwBa3WAmMVXr3NCi-eZneqnIGKglKl2qNIG9xf7WTEH25EzM9BvMzZeSqiDuVfuXJQYVBw/pub?single=true&output=csv&gid=';
+const GID = { operaciones: '0', historial: '89090495', aportaciones: '1515562456' };
+const BITVAVO = 'https://api.bitvavo.com/v2';
+const DIA_MS = 86400000;
+
+// ---------------------------------------------------------------- lectura
+function parseNum(v) {
+  if (v === null || v === undefined || v === '') return 0;
+  let t = String(v).trim();
+  if (t.includes(',')) t = t.replace(/\./g, '').replace(',', '.');
+  const n = parseFloat(t);
+  return isNaN(n) ? 0 : n;
+}
+
+function parseLineaCSV(linea) {
+  const r = []; let cur = '', dentro = false;
+  for (let i = 0; i < linea.length; i++) {
+    const c = linea[i];
+    if (dentro) {
+      if (c === '"') { if (linea[i + 1] === '"') { cur += '"'; i++; } else dentro = false; }
+      else cur += c;
+    } else if (c === '"') dentro = true;
+    else if (c === ',') { r.push(cur); cur = ''; }
+    else cur += c;
+  }
+  r.push(cur);
+  return r;
+}
+
+function parseCSV(texto) {
+  const lineas = texto.trim().split('\n');
+  const cab = parseLineaCSV(lineas[0]).map(h => h.trim());
+  return lineas.slice(1).map(l => {
+    const v = parseLineaCSV(l), f = {};
+    cab.forEach((h, i) => { f[h] = (v[i] || '').trim(); });
+    return f;
+  });
+}
+
+// El bot escribe "2026-08-24 06:52:26" y Apps Script "23/08/2026 14:13:43".
+function parseFecha(s) {
+  s = String(s).trim();
+  const m = s.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})(?:\s+(\d{1,2}):(\d{2})(?::(\d{2}))?)?/);
+  if (m) return new Date(+m[3], +m[2] - 1, +m[1], +(m[4] || 0), +(m[5] || 0), +(m[6] || 0));
+  return new Date(s.replace(' ', 'T'));
+}
+
+const claveMes = f => f.getFullYear() + '-' + String(f.getMonth() + 1).padStart(2, '0');
+const claveDia = f => claveMes(f) + '-' + String(f.getDate()).padStart(2, '0');
+
+function leerOperaciones(csv) {
+  return parseCSV(csv).filter(r => r.Fecha && r.Tipo).map(r => ({
+    fecha: parseFecha(r.Fecha), compra: r.Tipo === 'BUY', lotes: r.Mercado === 'BTC-USDC',
+    precio: parseNum(r.Precio), importe: parseNum(r.Importe), promedio: parseNum(r.Promedio),
+    comision: parseNum(r.Comision), resultado: parseNum(r.Resultado)
+  })).filter(o => o.importe > 0 && o.precio > 0 && !isNaN(o.fecha)).sort((a, b) => a.fecha - b.fecha);
+}
+const leerHistorial = csv => parseCSV(csv).map(r => ({ fecha: parseFecha(r.Fecha), valor: parseNum(r.CapitalTotalEUR) }))
+  .filter(h => h.valor > 0 && !isNaN(h.fecha)).sort((a, b) => a.fecha - b.fecha);
+const leerAportaciones = csv => parseCSV(csv).map(r => ({ fecha: parseFecha(r.Fecha), importe: parseNum(r.Importe) }))
+  .filter(a => a.importe && !isNaN(a.fecha)).sort((a, b) => a.fecha - b.fecha);
+
+// Valor de la cuenta (cada minuto) y celda K2 con el estado del bot (texto_widget en bot_lotes.py).
+function leerEstado(csv) {
+  const fila = parseCSV(csv).find(r => r.PortfolioTotalEUR) || {};
+  const e = { valor: parseNum(fila.PortfolioTotalEUR) || null, fecha: fila.EstadoFecha ? parseFecha(fila.EstadoFecha) : null, bot: null };
+  const w = (fila.Widget || '').split('|');
+  if (w[0] === 'W1' && w.length >= 12) {
+    e.bot = {
+      hora: new Date(+w[1] * 1000), pausa: w[2] === '1', viejos: +w[7], primerViejo: +w[8], porCompra: +w[9],
+      compras: w[10] ? w[10].split(',').map(Number) : [],
+      lotes: w[11] ? w[11].split(',').map(x => { const [id, c, v, s] = x.split(':'); return { id, compra: +c, venta: +v, stop: +s }; }) : []
+    };
+  }
+  return e;
+}
+
+// ---------------------------------------------------------------- precios (diarios, en €)
+function serieDiaria(velas) {
+  const m = new Map(velas.map(v => [new Date(v[0]).toISOString().slice(0, 10), +v[4]]));
+  const dias = [...m.keys()].sort();
+  return fecha => {
+    if (!dias.length) return null;
+    const k = claveDia(fecha);
+    if (m.has(k)) return m.get(k);
+    let mejor = dias[0];
+    for (const d of dias) { if (d <= k) mejor = d; else break; }
+    return m.get(mejor);
+  };
+}
+
+// ---------------------------------------------------------------- lo ganado en ventas (cerrado, sin comisiones)
+// Bot antiguo (BTC-EUR): vendía todo junto, así que se rehace con el coste medio y se restan las comisiones
+// (su columna Resultado no las restaba y a 13 ventas les faltaba el dato).
+// Lotes (BTC-USDC): el Resultado del Sheet ya va sin comisiones; se pasa a € con el cambio de ese día.
+function ventasCerradas(ops, cambio) {
+  const ventas = [], libres = [];
+  let btc = 0, coste = 0, seguida = false;               // seguida: otro trozo de la misma venta del bot antiguo
+  for (const o of ops) {
+    const q = o.importe / o.precio;
+    if (!o.lotes) {
+      if (o.compra) { btc += q; coste += o.importe + o.comision; seguida = false; continue; }
+      const u = Math.min(q, btc), c = btc > 1e-9 ? coste * u / btc : 0;
+      const g = u * o.precio - o.comision - c;       // lo vendido sin compra apuntada no cuenta como ganancia
+      btc -= u; coste -= c;
+      ventas.push({ fecha: o.fecha, eur: g, coste: c, pct: c > 1 ? g / c : null, bot: 'antiguo', trozo: seguida });
+      seguida = true;
+    } else if (o.compra) {
+      libres.push({ fecha: o.fecha, precio: o.precio, importe: o.importe, comision: o.comision, btc: q });
+    } else {
+      // la venta lleva en Promedio el precio de compra de su lote
+      let j = -1;
+      libres.forEach((l, i) => {
+        if (Math.abs(l.precio - o.promedio) < 1 && (j < 0 || Math.abs(l.btc - q) < Math.abs(libres[j].btc - q))) j = i;
+      });
+      const l = j >= 0 ? libres[j] : null;
+      let dias = null;
+      if (l) {
+        dias = (o.fecha - l.fecha) / DIA_MS;
+        if (q >= l.btc * 0.98) libres.splice(j, 1);
+        else { const r = 1 - q / l.btc; l.btc *= r; l.importe *= r; l.comision *= r; }
+      }
+      const c = o.importe - o.comision - o.resultado, tasa = cambio(o.fecha) || 1;
+      ventas.push({ fecha: o.fecha, eur: o.resultado * tasa, usdc: o.resultado, coste: c * tasa, pct: c > 0 ? o.resultado / c : null,
+        dias, compra: o.promedio, venta: o.precio, cobrado: (o.importe - o.comision) * tasa, bot: l ? 'lotes' : 'viejo' });
+    }
+  }
+  return { ventas, lotesAbiertos: libres };
+}
+
+// ---------------------------------------------------------------- meses naturales (del 1 al último día)
+function capitalEn(historial, fecha) {
+  let m = null;
+  for (const h of historial) { if (h.fecha <= fecha) m = h; else break; }
+  return m;
+}
+
+function meses(aportaciones, historial, ventas, hoy = new Date()) {
+  if (!aportaciones.length) return [];
+  const r = [], p = aportaciones[0].fecha;
+  let ini = { fecha: new Date(p.getFullYear(), p.getMonth(), p.getDate()), valor: 0 };
+  for (let d = new Date(p.getFullYear(), p.getMonth(), 1); d <= hoy; d = new Date(d.getFullYear(), d.getMonth() + 1, 1)) {
+    const sig = new Date(d.getFullYear(), d.getMonth() + 1, 1), k = claveMes(d);
+    const fin = capitalEn(historial, sig < hoy ? sig : hoy);
+    const vs = ventas.filter(v => claveMes(v.fecha) === k);
+    const m = { clave: k, fecha: d, enCurso: sig > hoy, ventas: vs.filter(v => !v.trozo).length, ganado: vs.reduce((s, v) => s + v.eur, 0),
+      metido: aportaciones.filter(a => claveMes(a.fecha) === k).reduce((s, a) => s + a.importe, 0), cambio: null, valor: null };
+    // las aportaciones se descuentan según la fecha de las lecturas usadas, no la del calendario
+    if (fin && fin.fecha > ini.fecha) {
+      const metido = aportaciones.filter(a => a.fecha > ini.fecha && a.fecha <= fin.fecha).reduce((s, a) => s + a.importe, 0);
+      m.cambio = fin.valor - ini.valor - metido;
+      m.valor = fin.valor;
+      ini = fin;
+    }
+    r.push(m);
+  }
+  return r;
+}
+
+// ---------------------------------------------------------------- todo en BTC
+function btcSiTodoEnBTC(aportaciones, precio, hasta) {
+  return aportaciones.filter(a => a.fecha <= hasta).reduce((s, a) => s + a.importe / precio(a.fecha), 0);
+}
+
+// ---------------------------------------------------------------- Hacienda
+const TRAMOS = [[6000, 0.19], [50000, 0.21], [200000, 0.23], [300000, 0.27], [Infinity, 0.30]];
+function impuesto(base) {
+  let r = 0, desde = 0;
+  for (const [hasta, tipo] of TRAMOS) {
+    if (base <= desde) break;
+    r += (Math.min(base, hasta) - desde) * tipo;
+    desde = hasta;
+  }
+  return r;
+}
+
+// FIFO: Hacienda cuenta que se vende primero el BTC más antiguo, no el del lote.
+function fiscal(ops, cambio) {
+  const cola = [], anios = {};
+  for (const o of ops) {
+    const t = o.lotes ? (cambio(o.fecha) || 1) : 1, q = o.importe / o.precio;
+    if (o.compra) { cola.push({ btc: q, coste: (o.importe + o.comision) * t }); continue; }
+    let falta = q, c = 0;
+    while (falta > 1e-10 && cola.length) {
+      const l = cola[0], u = Math.min(falta, l.btc), x = l.coste * u / l.btc;
+      c += x; l.btc -= u; l.coste -= x; falta -= u;
+      if (l.btc < 1e-10) cola.shift();
+    }
+    const g = (o.importe * (1 - Math.max(falta, 0) / q) - o.comision) * t - c;
+    const a = anios[o.fecha.getFullYear()] || (anios[o.fecha.getFullYear()] = { ganancias: 0, perdidas: 0 });
+    if (g >= 0) a.ganancias += g; else a.perdidas -= g;
+  }
+  return Object.entries(anios).map(([anio, a]) => ({
+    anio: +anio, ...a, neto: a.ganancias - a.perdidas,
+    pagar: impuesto(Math.max(0, a.ganancias - a.perdidas)),   // si las pérdidas se pueden restar
+    pagarMax: impuesto(a.ganancias)                           // si no se pudiera restar ninguna
+  }));
+}
+
+// ---------------------------------------------------------------- estrategia de lotes
+function estrategia(estado, ventas, lotesAbiertos, aportaciones, btcUsdc, tasa, hoy = new Date()) {
+  const b = estado.bot;
+  if (!b || !btcUsdc) return null;
+  // cada lote abierto del bot con su compra apuntada en el Sheet (tamaño y fecha)
+  const quedan = lotesAbiertos.slice();
+  const lotes = b.lotes.map(l => {
+    let j = -1;
+    quedan.forEach((c, i) => { if (Math.abs(c.precio - l.compra) < 1.5) j = i; });
+    const c = j >= 0 ? quedan.splice(j, 1)[0] : null;
+    return { ...l, btc: c ? c.btc : (b.porCompra || 0) / l.compra, coste: c ? c.importe + c.comision : b.porCompra,
+      dias: c ? (hoy - c.fecha) / DIA_MS : null, falta: l.venta / btcUsdc - 1 };
+  }).sort((x, y) => (y.stop > 0) - (x.stop > 0) || x.venta - y.venta);
+  const enCompras = b.compras.length * b.porCompra;
+  const trabajando = (enCompras + lotes.reduce((s, l) => s + l.btc * btcUsdc, 0)) * tasa;
+  const alCoste = (enCompras + lotes.reduce((s, l) => s + l.coste, 0)) * tasa;
+  const deLotes = ventas.filter(v => v.bot !== 'antiguo');
+  const propias = ventas.filter(v => v.bot === 'lotes');
+
+  // Dinero trabajando de media en los últimos 30 días (o desde que empezó): se parte del de hoy y se deshacen
+  // hacia atrás los ingresos, lo ganado y lo cobrado de los lotes viejos.
+  const primera = Math.min(...lotesAbiertos.map(l => +l.fecha), ...propias.map(v => +v.fecha - (v.dias || 0) * DIA_MS));
+  let rent = null;
+  if (isFinite(primera)) {
+    const desde = Math.max(primera, +hoy - 30 * DIA_MS), dias = (hoy - desde) / DIA_MS;
+    const flujos = [...aportaciones.map(a => ({ t: +a.fecha, x: a.importe })),
+      ...deLotes.map(v => ({ t: +v.fecha, x: v.bot === 'viejo' ? v.cobrado : v.eur }))].filter(f => f.t > desde).sort((x, y) => y.t - x.t);
+    let w = alCoste, t = +hoy, suma = 0;
+    for (const f of flujos) { suma += Math.max(w, 0) * (t - f.t); w -= f.x; t = f.t; }
+    suma += Math.max(w, 0) * (t - desde);
+    const medio = suma / (hoy - desde), ganado = propias.filter(v => +v.fecha > desde).reduce((s, v) => s + v.eur, 0);
+    if (medio > 0) rent = { pct: ganado / medio, dias, medio, ganado, ventas: propias.filter(v => +v.fecha > desde).length };
+  }
+  const conDias = propias.filter(v => v.dias !== null);
+  const min = b.compras.length ? Math.min(...b.compras) : null, max = b.compras.length ? Math.max(...b.compras) : null;
+  return {
+    lotes, trabajando, alCoste, parte: estado.valor ? Math.min(1, trabajando / estado.valor) : null, rent,
+    nVentas: propias.length, pctMedio: propias.length ? propias.reduce((s, v) => s + v.pct, 0) / propias.length : null,
+    diasMedio: conDias.length ? conDias.reduce((s, v) => s + v.dias, 0) / conDias.length : null,
+    diasAbiertos: lotes.some(l => l.dias !== null) ? Math.max(...lotes.map(l => l.dias || 0)) : null,
+    atascados: lotes.filter(l => l.dias !== null && l.dias > 30).length,
+    viejos: b.viejos, primerViejo: b.primerViejo, compras: b.compras.length, porCompra: b.porCompra * tasa,
+    redMin: min, redMax: max, red: min ? min / btcUsdc - 1 : null, pausa: b.pausa
+  };
+}
+
+// ---------------------------------------------------------------- escalera (ventas arriba, precio en medio, compras abajo)
+// Devuelve los peldaños y las etiquetas importantes, con su altura en puntos (0 = arriba).
+function escalera(L, compras, precio, alto = 380, margen = 60, hueco = 26) {
+  const ventas = L.lotes.map(l => ({ tipo: l.stop ? 'subiendo' : 'venta', precio: l.stop || l.venta, lote: l }));
+  const peldanos = [...ventas, ...compras.map(c => ({ tipo: 'compra', precio: c }))].sort((a, b) => b.precio - a.precio);
+  const todos = [precio, ...peldanos.map(p => p.precio)], max = Math.max(...todos), min = Math.min(...todos);
+  const y = v => max === min ? alto / 2 : margen + (max - v) / (max - min) * (alto - 2 * margen);
+  peldanos.forEach(p => { p.y = y(p.precio); });
+  const marcas = [];
+  const marcar = (p, texto) => { if (p && !marcas.some(m => m.peldano === p)) marcas.push({ peldano: p, precio: p.precio, texto, y: p.y }); };
+  const subiendo = peldanos.filter(p => p.tipo === 'subiendo'), v = peldanos.filter(p => p.tipo === 'venta'), c = peldanos.filter(p => p.tipo === 'compra');
+  marcar(subiendo[0], 'Vende si baja a');
+  marcar(v[v.length - 1], 'Próxima venta');
+  marcar(v[0], 'Última venta');
+  marcar(c[0], 'Próxima compra');
+  marcar(c[c.length - 1], 'Última compra');
+  // las etiquetas se separan desde el precio hacia fuera para que no se pisen
+  const yPrecio = y(precio);
+  [[marcas.filter(m => m.precio > precio).sort((a, b) => a.precio - b.precio), -1], [marcas.filter(m => m.precio <= precio).sort((a, b) => b.precio - a.precio), 1]]
+    .forEach(([lista, s]) => { let ant = yPrecio; lista.forEach(m => { m.yTexto = s < 0 ? Math.min(m.y, ant - hueco) : Math.max(m.y, ant + hueco); ant = m.yTexto; }); });
+  return { alto, peldanos, marcas, yPrecio };
+}
+
+// ---------------------------------------------------------------- simulador
+// e: capital, aportacion, rentabilidad (mensual), meses, inicio {anio, mes}, extras [{anio, mes, importe}], mesPago (1-12),
+//    retirada {parte, minimo, maximo} al mes, caida {anio, mes, parte}
+function simular(e) {
+  const filas = [], porAnio = {};
+  let capital = e.capital;
+  for (let i = 0; i < e.meses; i++) {
+    const f = new Date(e.inicio.anio, e.inicio.mes - 1 + i, 1), anio = f.getFullYear(), mes = f.getMonth() + 1;
+    const ini = capital, beneficio = capital * e.rentabilidad;
+    const aportacion = e.aportacion + e.extras.filter(x => x.anio === anio && x.mes === mes).reduce((s, x) => s + x.importe, 0);
+    const antes = impuesto(Math.max(0, porAnio[anio] || 0));
+    porAnio[anio] = (porAnio[anio] || 0) + beneficio;
+    const generado = impuesto(Math.max(0, porAnio[anio])) - antes;
+    const pagado = mes === e.mesPago ? impuesto(Math.max(0, porAnio[anio - 1] || 0)) : 0;   // el año N se paga en N+1
+    const caida = e.caida && e.caida.anio === anio && e.caida.mes === mes ? capital * e.caida.parte : 0;
+    let retirada = 0;
+    const posible = Math.max(0, beneficio - generado) * e.retirada.parte;
+    if (posible > 0 && posible >= e.retirada.minimo) retirada = Math.min(posible, e.retirada.maximo || Infinity);
+    capital = ini + beneficio + aportacion - pagado - retirada - caida;
+    filas.push({ fecha: f, anio, mes, ini, beneficio, aportacion, generado, pagado, retirada, caida, fin: capital });
+  }
+  const suma = k => filas.reduce((s, f) => s + f[k], 0), u = filas[filas.length - 1];
+  const debe = suma('generado') - suma('pagado');
+  return { filas, metido: e.capital + suma('aportacion'), ganado: suma('beneficio'), caida: suma('caida'), pagado: suma('pagado'), debe,
+    impuestos: suma('generado'), retirado: suma('retirada'), final: u ? u.fin : e.capital, limpio: (u ? u.fin : e.capital) - debe,
+    primeraRetirada: filas.find(f => f.retirada > 0) || null };
+}
+
+// ---------------------------------------------------------------- carga y textos
+async function cargarTodo() {
+  const texto = async g => { const r = await fetch(HOJA + g, { cache: 'no-store' }); if (!r.ok) throw new Error('Sheet ' + r.status); return r.text(); };
+  const json = async ruta => { const r = await fetch(BITVAVO + ruta, { cache: 'no-store' }); if (!r.ok) throw new Error('Bitvavo ' + r.status); return r.json(); };
+  const [ops, hist, aport, velasBtc, velasUsdc, tBtc] = await Promise.all([
+    texto(GID.operaciones), texto(GID.historial), texto(GID.aportaciones),
+    json('/BTC-EUR/candles?interval=1d&limit=1440'), json('/USDC-EUR/candles?interval=1d&limit=1440'), json('/ticker/24h?market=BTC-USDC')]);
+  return montar(ops, hist, aport, velasBtc, velasUsdc, +tBtc.last);
+}
+
+function montar(csvOps, csvHist, csvAport, velasBtc, velasUsdc, btcUsdc, hoy = new Date()) {
+  const ops = leerOperaciones(csvOps), historial = leerHistorial(csvHist), aportaciones = leerAportaciones(csvAport), estado = leerEstado(csvOps);
+  const precio = serieDiaria(velasBtc), cambio = serieDiaria(velasUsdc), tasa = cambio(hoy);
+  if (!estado.valor && historial.length) estado.valor = historial[historial.length - 1].valor;
+  const { ventas, lotesAbiertos } = ventasCerradas(ops, cambio);
+  const invertido = aportaciones.reduce((s, a) => s + a.importe, 0), ganado = ventas.reduce((s, v) => s + v.eur, 0);
+  return { ops, historial, aportaciones, estado, precio, tasa, btcUsdc, ventas, invertido, ganado, valor: estado.valor,
+    sinVender: estado.valor - invertido - ganado,           // lo que falta para llegar al valor de la cuenta
+    todoBTC: btcSiTodoEnBTC(aportaciones, precio, hoy) * btcUsdc * tasa,
+    comisiones: ops.reduce((s, o) => s + o.comision * (o.lotes ? cambio(o.fecha) : 1), 0),
+    meses: meses(aportaciones, historial, ventas, hoy), fiscal: fiscal(ops, cambio),
+    lotes: estrategia(estado, ventas, lotesAbiertos, aportaciones, btcUsdc, tasa, hoy) };
+}
+
+function num(v, dec = 0) {
+  let t = Math.abs(v).toFixed(dec);
+  const cero = +t === 0;
+  let [e, d] = t.split('.');
+  e = e.replace(/\B(?=(\d{3})+(?!\d))/g, '.');
+  return (v < 0 && !cero ? '−' : '') + e + (d ? ',' + d : '');
+}
+const eur = (v, dec = 0) => num(v, dec) + ' €';
+const mas = (v, dec = 0) => (v > 0 && +v.toFixed(dec) !== 0 ? '+' : '') + eur(v, dec);
+const pct = (v, dec = 1) => num(v * 100, dec) + ' %';
+const masPct = (v, dec = 1) => (v > 0 ? '+' : '') + pct(v, dec);
+const cuantos = (n, una, varias) => num(n) + ' ' + (n === 1 ? una : varias);
+
+// ---------------------------------------------------------------- página (tema, acceso y gráficas)
+const $ = id => document.getElementById(id);
+const css = v => getComputedStyle(document.documentElement).getPropertyValue(v).trim();
+const conAcceso = () => sessionStorage.getItem('bot-auth') === 'ok';
+
+function ponerTema(alCambiar) {
+  const html = document.documentElement, b = $('tema');
+  const pintar = () => { b.textContent = html.dataset.theme === 'light' ? 'Modo oscuro' : 'Modo claro'; };
+  b.onclick = () => {
+    html.dataset.theme = html.dataset.theme === 'light' ? 'dark' : 'light';
+    localStorage.setItem('dashboard-theme', html.dataset.theme);
+    pintar(); alCambiar();
+  };
+  pintar();
+}
+
+// ejes, rejilla y globo de datos iguales en todas las gráficas
+function opcionesGrafica(formato, extra = {}) {
+  const texto = { color: css('--ink-dim'), font: { family: css('--sans'), size: 12 } };
+  return {
+    responsive: true, maintainAspectRatio: false, animation: false, interaction: { mode: 'index', intersect: false },
+    plugins: {
+      legend: { display: false },
+      tooltip: { backgroundColor: css('--panel2'), titleColor: css('--ink'), bodyColor: css('--ink'), borderColor: css('--line'), borderWidth: 1,
+        padding: 10, boxPadding: 4, usePointStyle: true, callbacks: { label: c => ' ' + (c.dataset.label ? c.dataset.label + ': ' : '') + formato(c.parsed.y) } }
+    },
+    scales: {
+      x: { ticks: { ...texto, maxRotation: 0, autoSkipPadding: 18 }, grid: { display: false }, border: { color: css('--line') } },
+      y: { ticks: { ...texto, maxTicksLimit: 6, callback: v => formato(v) }, grid: { color: css('--line') }, border: { display: false }, ...(extra.y || {}) }
+    }
+  };
+}
+const linea = (label, data, color, guiones) => ({ label, data, borderColor: color, backgroundColor: color, borderWidth: guiones ? 1.5 : 2,
+  borderDash: guiones ? [6, 4] : [], pointRadius: 0, pointHoverRadius: 4, tension: 0, spanGaps: true });
+
+if (typeof module !== 'undefined') module.exports = { montar, escalera, simular, impuesto, num, eur, mas, pct, masPct, parseNum, parseFecha };
+</script>
 </head>
 <body>
-
-<div id="login-screen">
-  <h1 style="font-family:var(--mono);color:var(--ink);font-size:16px;">🔒 Acceso privado</h1>
-  <input type="password" id="login-input" placeholder="Contraseña" autocomplete="off">
-  <button onclick="intentarLogin()">Entrar</button>
-  <div id="login-error"></div>
+<div id="acceso">
+  <h1>Acceso privado</h1>
+  <input type="password" id="clave" aria-label="Contraseña" placeholder="Contraseña" autocomplete="off">
+  <button class="boton fuerte" id="entrar">Entrar</button>
+  <div id="error-clave" class="mal" role="alert"></div>
 </div>
 
-<div id="dashboard-content">
-<div class="wrap">
-
+<div class="wrap" id="panel" hidden>
   <header>
-    <div class="brand">
-      <span class="dot"></span>
-      <h1>Cascada BTC/EUR — Panel de control</h1>
+    <div>
+      <h1>Bot de Bitcoin</h1>
+      <div class="estado" id="estado">Cargando tus datos…</div>
     </div>
-    <div style="display:flex;align-items:center;gap:14px;">
-      <div>
-        <div class="status">● BOT ACTIVO</div>
-        <div class="updated" id="updated-at">Última actualización: —</div>
-      </div>
-      <a class="theme-toggle" href="simulador-fiscal.html" style="text-decoration:none;">📈 Simulador fiscal</a>
-      <button class="theme-toggle" id="theme-toggle" onclick="toggleTheme()">🌙 Oscuro</button>
+    <div class="botones">
+      <a class="boton fuerte" href="simulador-fiscal.html">Simulador a 120 meses</a>
+      <button class="boton" id="tema"></button>
     </div>
   </header>
 
-  <div class="placeholder-note" id="placeholder-note">
-    ⚠ Datos de ejemplo. Cuando el bot registre operaciones reales, este panel se actualiza solo desde tu Google Sheet.
-  </div>
+  <div class="caja fallo" id="fallo" hidden></div>
+  <main id="contenido" hidden>
+    <section>
+      <h2>Tu dinero</h2>
+      <p class="guia">Lo cerrado y lo que sigue abierto van por separado. Las ventas ya están ganadas; el BTC sin vender sube y baja con el precio.</p>
+      <div class="suma" id="suma"></div>
+      <div class="caja">
+        <h3>Cómo ha ido tu dinero</h3>
+        <p class="guia" id="guia-evolucion"></p>
+        <div class="leyenda" id="ley-evolucion"></div>
+        <div class="lienzo"><canvas id="g-evolucion" role="img" aria-label="Valor de la cuenta, dinero invertido y valor si todo estuviera en BTC, día a día"></canvas></div>
+      </div>
+    </section>
 
-  <div class="kpis">
-    <div class="kpi">
-      <div class="label">Capital total</div>
-      <div class="value" id="kpi-capital">€3.553</div>
-      <div class="sub up" id="kpi-capital-sub">+9.2% desde inicio</div>
-    </div>
-    <div class="kpi">
-      <div class="label">Ganancia trading</div>
-      <div class="value up" id="kpi-ganancia">+€298</div>
-      <div class="sub" id="kpi-ganancia-sub">sin contar aportaciones</div>
-    </div>
-    <div class="kpi">
-      <div class="label">Ciclos completados</div>
-      <div class="value" id="kpi-ciclos">27</div>
-      <div class="sub" id="kpi-ciclos-sub">desde el inicio</div>
-    </div>
-    <div class="kpi">
-      <div class="label">Invertido (posición abierta)</div>
-      <div class="value" id="kpi-posicion">€712,99</div>
-      <div class="sub" id="kpi-posicion-sub">4 compras · prom. €70.747</div>
-    </div>
-    <div class="kpi">
-      <div class="label">Impuestos estimados (reserva)</div>
-      <div class="value" id="kpi-impuestos">€56,62</div>
-      <div class="sub" id="kpi-impuestos-sub">19% sobre €298 de ganancia neta</div>
-    </div>
-  </div>
+    <section id="s-escalera">
+      <h2>La escalera ahora</h2>
+      <p class="guia" id="guia-escalera"></p>
+      <div class="caja">
+        <p class="tenue" id="viejos"></p>
+        <div class="escalera" id="escalera"></div>
+        <p class="detalle" id="detalle" aria-live="polite"></p>
+      </div>
+    </section>
 
-  <div class="panel">
-    <h2>
-      <span>Beneficio por mes</span>
-      <span class="seg-toggle">
-        <button id="btn-beneficio-eur" class="active" onclick="cambiarModoBeneficioMensual('eur')">€</button>
-        <button id="btn-beneficio-pct" onclick="cambiarModoBeneficioMensual('pct')">%</button>
-      </span>
-    </h2>
-    <canvas id="chartBeneficioMensual"></canvas>
-  </div>
+    <section>
+      <h2>Mes a mes</h2>
+      <p class="guia">Meses naturales, del día 1 al último. Agosto empieza el día 5.</p>
+      <div class="caja">
+        <div class="cabeza">
+          <div><h3 id="tit-meses"></h3><p class="guia" id="guia-meses"></p></div>
+          <div class="seg" role="group" aria-label="Qué ver en la gráfica">
+            <button id="ver-ganado" aria-pressed="true">Ganado en ventas</button>
+            <button id="ver-cambio" aria-pressed="false">Valor total</button>
+          </div>
+        </div>
+        <div class="lienzo"><canvas id="g-meses" role="img" aria-label="Resultado de cada mes; los números están en la tabla"></canvas></div>
+        <div class="tabla"><table>
+          <thead><tr><th>Mes</th><th>Metido</th><th>Ventas</th><th>Ganado en ventas</th><th>Cambio del valor</th><th>Valor al final</th></tr></thead>
+          <tbody id="t-meses"></tbody></table></div>
+      </div>
+    </section>
 
-  <div class="grid2">
-    <div class="panel">
-      <h2><span>Capital acumulado</span><span id="chart1-range">últimos 30 días</span></h2>
-      <canvas id="chartCapital"></canvas>
-    </div>
-    <div class="panel">
-      <h2><span>Ciclos por semana</span><span id="chart2-range">últimas 8 sem.</span></h2>
-      <canvas id="chartCiclos"></canvas>
-    </div>
-  </div>
+    <section id="s-estrategia">
+      <h2>¿Funciona la estrategia?</h2>
+      <p class="guia">Solo el bot de lotes, desde el 26 de diciembre de 2026.</p>
+      <div class="caja"><h3>Qué dicen los datos ahora</h3><ul class="lista" id="lecturas"></ul></div>
+      <div class="datos" id="datos"></div>
+    </section>
 
-  <div class="grid2">
-    <div class="panel">
-      <h2><span>Rentabilidad por tamaño de ciclo</span><span>% medio · nº compras (nº ciclos)</span></h2>
-      <canvas id="chartDistrib"></canvas>
-    </div>
-    <div class="panel">
-      <h2><span>Ganancia por ciclo</span><span>últimos 30 ciclos</span></h2>
-      <canvas id="chartGananciaCiclo"></canvas>
-    </div>
-  </div>
+    <section id="s-lotes">
+      <h2>Lotes</h2>
+      <div class="caja">
+        <h3>Por vender</h3>
+        <p class="guia" id="guia-lotes"></p>
+        <div class="tabla"><table>
+          <thead><tr><th>Lote</th><th>Compra</th><th>Vende desde</th><th>Falta que suba</th><th>Días</th></tr></thead>
+          <tbody id="t-lotes"></tbody></table></div>
+      </div>
+      <div class="caja">
+        <h3>Últimas ventas</h3>
+        <div class="tabla"><table>
+          <thead><tr><th>Fecha</th><th>Compra</th><th>Venta</th><th>Ganado</th><th>%</th><th>Días</th></tr></thead>
+          <tbody id="t-ventas"></tbody></table></div>
+      </div>
+    </section>
 
-  <div class="grid2">
-    <div class="panel">
-      <h2><span>Aportación vs. ganancia trading</span><span>mensual, hasta breakeven</span></h2>
-      <canvas id="chartBreakeven"></canvas>
-    </div>
-    <div class="panel">
-      <h2><span>Comisiones acumuladas</span><span id="chart-comisiones-range">desde inicio</span></h2>
-      <canvas id="chartComisiones"></canvas>
-    </div>
-  </div>
-
-  <div class="grid2">
-    <div class="panel">
-      <h2><span>Ventas necesarias para el 10% del capital</span><span>por tamaño de ciclo, a escala de capital actual</span></h2>
-      <canvas id="chartVentasPara100"></canvas>
-    </div>
-    <div class="panel">
-      <h2><span>€ medio por ciclo (a capital actual)</span><span>por nº de compras (nº ciclos)</span></h2>
-      <canvas id="chartEuroMedioCiclo"></canvas>
-    </div>
-  </div>
-
-  <div class="panel">
-    <h2><span>Últimos movimientos</span><span>ver todo en Google Sheets →</span></h2>
-    <table id="tabla-movimientos">
-      <thead>
-        <tr><th>Fecha</th><th>Tipo</th><th>Precio</th><th>Importe</th><th>Promedio</th><th>Resultado</th></tr>
-      </thead>
-      <tbody id="tbody-movs"></tbody>
-    </table>
-  </div>
-
-  <footer>cascada dinámica btc/eur · bitvavo api · actualizado automáticamente por el bot</footer>
-</div>
+    <section>
+      <h2>Lo que se ha de pagar</h2>
+      <p class="guia">Hacienda no mira tus lotes: cuenta que vendes primero el BTC más antiguo. Por eso esta ganancia no coincide con la del bot.</p>
+      <div class="caja">
+        <div class="tabla"><table>
+          <thead><tr><th>Año</th><th>Ventas con ganancia</th><th>Ventas con pérdida</th><th>Ganancia fiscal</th><th>Impuesto</th><th>Como máximo</th></tr></thead>
+          <tbody id="t-fiscal"></tbody></table></div>
+        <p class="guia" style="margin-top:16px">«Impuesto» resta las pérdidas de las ganancias. «Como máximo» es lo que saldría si Hacienda no dejara restar ninguna, por haber vuelto a comprar enseguida. Es una estimación: confírmala con un gestor antes de declarar.</p>
+      </div>
+      <p class="guia" id="comisiones"></p>
+    </section>
+  </main>
 </div>
 
 <script>
-// ============================================================
-// LOGIN SIMPLE (protección básica, no bancaria)
-// ============================================================
-const PASSWORD_HASH = "f5bbdb7a2154491e416335295ba86604df38b9dc2aa67d5c1daf24ab85d83cf8";
+'use strict';
+const HUELLA = 'f5bbdb7a2154491e416335295ba86604df38b9dc2aa67d5c1daf24ab85d83cf8';
+const graficas = {};
+let T = null, verMeses = 'ganado';
 
-async function sha256(texto) {
-  const buf = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(texto));
-  return Array.from(new Uint8Array(buf)).map(b => b.toString(16).padStart(2,'0')).join('');
+async function entrar() {
+  const b = await crypto.subtle.digest('SHA-256', new TextEncoder().encode($('clave').value));
+  const h = [...new Uint8Array(b)].map(x => x.toString(16).padStart(2, '0')).join('');
+  if (h !== HUELLA) { $('error-clave').textContent = 'Contraseña incorrecta'; return; }
+  sessionStorage.setItem('bot-auth', 'ok');
+  abrir();
 }
+function abrir() { $('acceso').hidden = true; $('panel').hidden = false; cargar(); }
 
-async function intentarLogin() {
-  const input = document.getElementById('login-input').value;
-  const hash = await sha256(input);
-  if (hash === PASSWORD_HASH) {
-    sessionStorage.setItem('bot-auth', 'ok');
-    document.getElementById('login-screen').style.display = 'none';
-    document.getElementById('dashboard-content').style.display = 'block';
-  } else {
-    document.getElementById('login-error').textContent = 'Contraseña incorrecta';
+const signo = v => v < 0 ? 'mal' : 'bien';
+const fila = (celdas, clase = '') => `<tr class="${clase}">${celdas.map(c => `<td>${c}</td>`).join('')}</tr>`;
+const nombreMes = f => { const t = f.toLocaleDateString('es-ES', { month: 'long', year: 'numeric' }); return t[0].toUpperCase() + t.slice(1).replace(' de ', ' '); };
+const fechaCorta = f => f.toLocaleDateString('es-ES', { day: '2-digit', month: '2-digit' }) + ' ' + f.toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit' });
+const dias = d => d === null || d === undefined ? '—' : num(d, d < 10 ? 1 : 0);
+const cambiar = (nombre, config) => { if (graficas[nombre]) graficas[nombre].destroy(); graficas[nombre] = new Chart($('g-' + nombre), config); };
+
+async function cargar() {
+  try {
+    T = await cargarTodo();
+    $('contenido').hidden = false;
+    pintar();
+  } catch (e) {
+    console.error(e);
+    $('estado').textContent = 'Sin datos';
+    $('fallo').hidden = false;
+    $('fallo').textContent = 'No he podido leer tus datos o los precios de Bitvavo. Espera un minuto y recarga la página.';
   }
 }
 
-document.getElementById('login-input').addEventListener('keydown', (e) => {
-  if (e.key === 'Enter') intentarLogin();
-});
-
-if (sessionStorage.getItem('bot-auth') === 'ok') {
-  document.getElementById('login-screen').style.display = 'none';
-  document.getElementById('dashboard-content').style.display = 'block';
+function pintar() {
+  pintarEstado(); pintarDinero(); pintarEscalera(); pintarEvolucion(); pintarMeses(); pintarEstrategia(); pintarLotes(); pintarHacienda();
 }
 
-// ============================================================
-// TEMA CLARO / OSCURO
-// ============================================================
-function toggleTheme() {
-  const html = document.documentElement;
-  const btn = document.getElementById('theme-toggle');
-  const nuevo = html.getAttribute('data-theme') === 'dark' ? 'light' : 'dark';
-  html.setAttribute('data-theme', nuevo);
-  btn.textContent = nuevo === 'dark' ? '🌙 Oscuro' : '☀️ Claro';
-  localStorage.setItem('dashboard-theme', nuevo);
-  actualizarColoresGraficas();
-}
-(function initTheme(){
-  const guardado = localStorage.getItem('dashboard-theme');
-  const html = document.documentElement;
-  const temaInicial = guardado || 'dark';
-  html.setAttribute('data-theme', temaInicial);
-  document.addEventListener('DOMContentLoaded', () => {
-    document.getElementById('theme-toggle').textContent = temaInicial === 'dark' ? '🌙 Oscuro' : '☀️ Claro';
-  });
-})();
-
-// ============================================================
-// IMPUESTOS — cálculo progresivo IRPF ganancias del ahorro (España)
-// ============================================================
-function calcularImpuestos(gananciaNeta) {
-  const tramos = [
-    {hasta: 6000, tipo: 0.19},
-    {hasta: 50000, tipo: 0.21},
-    {hasta: 200000, tipo: 0.23},
-    {hasta: 300000, tipo: 0.27},
-    {hasta: Infinity, tipo: 0.28}
-  ];
-  let restante = gananciaNeta;
-  let anterior = 0;
-  let impuesto = 0;
-  for (const t of tramos) {
-    if (restante <= 0) break;
-    const tramoAmplitud = t.hasta - anterior;
-    const enEsteTramo = Math.min(restante, tramoAmplitud);
-    impuesto += enEsteTramo * t.tipo;
-    restante -= enEsteTramo;
-    anterior = t.hasta;
-  }
-  return impuesto;
+function pintarEstado() {
+  const f = T.estado.fecha, min = f ? (Date.now() - f) / 60000 : Infinity;
+  const bot = min > 20 ? `<span class="mal">Sin noticias del bot${f ? ' desde ' + fechaCorta(f) : ''}</span>`
+    : T.lotes && T.lotes.pausa ? 'Bot en pausa' : 'Bot en marcha';
+  $('estado').innerHTML = `${bot} · BTC a ${eur(T.btcUsdc * T.tasa)} · datos de las ${f ? f.toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit' }) : '—'}`;
 }
 
-function euro(valor, decimales=0) {
-  return '€' + Number(valor).toLocaleString('es-ES', {minimumFractionDigits:decimales, maximumFractionDigits:decimales});
+function pintarDinero() {
+  $('suma').innerHTML = [
+    ['Has invertido', eur(T.invertido), cuantos(T.aportaciones.length, 'ingreso', 'ingresos') + ' desde agosto', ''],
+    ['Ganado en ventas', mas(T.ganado), 'Cerrado, sin comisiones', signo(T.ganado)],
+    ['BTC sin vender', mas(T.sinVender), 'Cambia con el precio de BTC', signo(T.sinVender)],
+    ['Si lo vendieras todo hoy', eur(T.valor), `${mas(T.valor - T.invertido)} (${masPct(T.valor / T.invertido - 1)}) sobre lo invertido`, '']
+  ].map(([n, v, t, c]) => `<div><div class="nombre">${n}</div><div class="valor ${c}">${v}</div><div class="nota">${t}</div></div>`).join('');
 }
 
-function parseNum(valor) {
-  if (valor === null || valor === undefined || valor === '') return 0;
-  // normaliza formato decimal español (coma) a formato JS (punto)
-  return parseFloat(String(valor).replace(',', '.'));
-}
-
-// Cuando una venta se ejecuta en varios fills parciales, el bot escribe una
-// fila SELL por cada fill -- eso infla el recuento de "ciclos" (una venta
-// real de 10 fills parciales se contaba como 10 ciclos). Entre dos ciclos
-// de verdad distintos siempre hay al menos una compra nueva (la cascada
-// tiene que comprar antes de poder volver a vender), así que agrupamos
-// filas SELL consecutivas sin ninguna BUY en medio en un único ciclo,
-// sumando su Importe/Resultado/Comision.
-function agruparVentasParciales(filas) {
-  const resultado = [];
-  let grupoVenta = null;
-  filas.forEach(r => {
-    if (r.Tipo === 'SELL') {
-      if (grupoVenta) {
-        grupoVenta.Importe = (parseNum(grupoVenta.Importe) + parseNum(r.Importe)).toString();
-        grupoVenta.Resultado = (parseNum(grupoVenta.Resultado) + parseNum(r.Resultado)).toString();
-        grupoVenta.Comision = (parseNum(grupoVenta.Comision) + parseNum(r.Comision)).toString();
-        grupoVenta.Fecha = r.Fecha;
-      } else {
-        grupoVenta = Object.assign({}, r);
-      }
-    } else {
-      if (grupoVenta) { resultado.push(grupoVenta); grupoVenta = null; }
-      resultado.push(r);
-    }
-  });
-  if (grupoVenta) resultado.push(grupoVenta);
-  return resultado;
-}
-
-// Fechas en el Sheet vienen en dos formatos distintos según quién las escribe:
-// - el bot (columna Fecha de Hoja1, y Aportaciones) escribe texto ISO: "2026-08-24 06:52:26"
-// - Apps Script (pestaña Historial) guarda un objeto Date nativo, que Sheets
-//   exporta en formato local español: "23/08/2026 14:13:43" (día/mes/año)
-// new Date() de JS no interpreta bien ese segundo formato (lo confunde con
-// mes/día/año o directamente lo descarta), así que lo detectamos aparte.
-function parseFechaFlexible(str) {
-  str = String(str).trim();
-  const m = str.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})(?:\s+(\d{1,2}):(\d{2})(?::(\d{2}))?)?/);
-  if (m) {
-    return new Date(+m[3], +m[2] - 1, +m[1], +(m[4] || 0), +(m[5] || 0), +(m[6] || 0));
-  }
-  return new Date(str.replace(' ', 'T'));
-}
-
-// % sobre el aportado final infravalora el rendimiento mientras el capital
-// siga creciendo por aportaciones nuevas -- 120€ diez días y luego 720€
-// tres días no es lo mismo que 720€ todo el mes. Aquí calculamos el capital
-// medio ponderado por los días reales que ha estado cada nivel de
-// aportación en la cuenta (desde la primera aportación hasta hoy), para
-// sacar un % que sí refleja el rendimiento real. A medida que el capital
-// aportado crezca frente a las aportaciones mensuales, este número
-// convergerá solo con el simple (aportado final), así que no hace falta
-// tocarlo más adelante.
-function capitalMedioPonderado(aportaciones) {
-  if (!aportaciones || aportaciones.length === 0) return null;
-  const eventos = aportaciones
-    .map(a => ({ fecha: parseFechaFlexible(a.Fecha), importe: parseNum(a.Importe) }))
-    .filter(e => !isNaN(e.fecha.getTime()))
-    .sort((a, b) => a.fecha - b.fecha);
-  if (eventos.length === 0) return null;
-
-  let capital = 0, sumaPonderada = 0, diasTotales = 0;
-  for (let i = 0; i < eventos.length; i++) {
-    const inicio = eventos[i].fecha;
-    const fin = i + 1 < eventos.length ? eventos[i + 1].fecha : new Date();
-    const dias = Math.max((fin - inicio) / 86400000, 0);
-    capital += eventos[i].importe;
-    sumaPonderada += dias * capital;
-    diasTotales += dias;
-  }
-  return diasTotales > 0 ? { capitalMedio: sumaPonderada / diasTotales, dias: diasTotales } : null;
-}
-
-// Busca en el Historial (snapshots reales de capital que guarda el Apps
-// Script) el más cercano a una fecha objetivo, sin pasarse de ella.
-function capitalEnFecha(historial, fechaObjetivo) {
-  if (!historial || historial.length === 0) return null;
-  let candidato = null, fechaCandidato = null;
-  for (const h of historial) {
-    const f = parseFechaFlexible(h.Fecha);
-    if (f <= fechaObjetivo && (!fechaCandidato || f > fechaCandidato)) {
-      candidato = h;
-      fechaCandidato = f;
-    }
-  }
-  return candidato ? parseNum(candidato.CapitalTotalEUR) : null;
-}
-
-// % y € reales de un mes concreto [inicio, fin): capital real al cierre
-// menos capital real al inicio menos lo aportado en medio, sobre una media
-// ponderada por días (igual que en el simulador fiscal) para que una
-// aportación a mitad de mes no infle ni desinfle el % de golpe.
-// Último snapshot del Historial EN o ANTES de una fecha: devuelve {fecha, capital}.
-function snapshotEnFecha(historial, fechaObjetivo) {
-  let mejor = null;
-  for (const h of historial) {
-    const f = parseFechaFlexible(h.Fecha);
-    const c = parseNum(h.CapitalTotalEUR);
-    if (isNaN(f.getTime()) || !c) continue;
-    if (f <= fechaObjetivo && (!mejor || f > mejor.fecha)) mejor = { fecha: f, capital: c };
-  }
-  return mejor;
-}
-
-// % y € de un mes [inicio, fin). CLAVE: las aportaciones se descuentan según
-// la FECHA DE LOS SNAPSHOTS usados (no según las fechas nominales del mes).
-// Así una aportación apuntada que el Historial (snapshots cada 30 min) aún no
-// refleja NO se resta de un capital que todavía no la incluye (antes daba
-// -1.369 € / -87% al ingresar 1.500 €). Cada aportación cuenta en
-// exactamente un mes, porque el snapshot final de un mes es el inicial del
-// siguiente. Capital medio ponderado por días entre ambos snapshots.
-function pctDeUnMes(aportaciones, historial, inicio, fin, capitalInicioForzado) {
-  const forzado = capitalInicioForzado !== null && capitalInicioForzado !== undefined;
-  const snapIni = forzado ? { fecha: inicio, capital: capitalInicioForzado } : snapshotEnFecha(historial, inicio);
-  const snapFin = snapshotEnFecha(historial, fin);
-  if (!snapIni || !snapFin || snapFin.fecha <= snapIni.fecha) return null;
-
-  const aportacionesEnMes = aportaciones
-    .map(a => ({ fecha: parseFechaFlexible(a.Fecha), importe: parseNum(a.Importe) }))
-    .filter(a => !isNaN(a.fecha.getTime()) && a.fecha > snapIni.fecha && a.fecha <= snapFin.fecha);
-  const totalAportadoMes = aportacionesEnMes.reduce((s, a) => s + a.importe, 0);
-  const ganancia = snapFin.capital - snapIni.capital - totalAportadoMes;
-
-  const eventos = [{ fecha: snapIni.fecha, importe: snapIni.capital }, ...aportacionesEnMes].sort((a, b) => a.fecha - b.fecha);
-  let capital = 0, sumaPonderada = 0, diasTotales = 0;
-  for (let i = 0; i < eventos.length; i++) {
-    const t0 = eventos[i].fecha;
-    const t1 = i + 1 < eventos.length ? eventos[i + 1].fecha : snapFin.fecha;
-    const dias = Math.max((t1 - t0) / 86400000, 0);
-    capital += eventos[i].importe;
-    sumaPonderada += dias * capital;
-    diasTotales += dias;
-  }
-  const capitalMedio = diasTotales > 0 ? sumaPonderada / diasTotales : capital;
-  const pct = capitalMedio > 0 ? ganancia / capitalMedio * 100 : null;
-  return { inicio, fin, ganancia, capitalMedio, pct };
-}
-
-// Todos los meses ya cerrados (anclados al día del mes de tu primera
-// aportación) más el mes actual en curso (parcial, hasta hoy).
-function mesesConBeneficio(aportaciones, historial) {
-  if (!aportaciones || aportaciones.length === 0 || !historial || historial.length === 0) return [];
-  const fechasAportacion = aportaciones.map(a => parseFechaFlexible(a.Fecha)).sort((a, b) => a - b);
-  const primeraAportacion = fechasAportacion[0];
-  const diaAncla = primeraAportacion.getDate();
-  const primeraAportacionDia = new Date(primeraAportacion.getFullYear(), primeraAportacion.getMonth(), primeraAportacion.getDate());
-
-  const hoy = new Date();
-  let ultimoCierre = new Date(hoy.getFullYear(), hoy.getMonth(), diaAncla);
-  if (hoy.getDate() < diaAncla) ultimoCierre = new Date(ultimoCierre.getFullYear(), ultimoCierre.getMonth() - 1, diaAncla);
-
-  const meses = [];
-  let inicio = primeraAportacionDia;
-  let primero = true;
-  while (true) {
-    const fin = new Date(inicio.getFullYear(), inicio.getMonth() + 1, diaAncla);
-    if (fin > ultimoCierre) break;
-    const m = pctDeUnMes(aportaciones, historial, inicio, fin, primero ? 0 : null);
-    if (m && m.pct !== null) meses.push(Object.assign(m, { enCurso: false }));
-    inicio = fin;
-    primero = false;
-  }
-  // Mes actual, en curso (desde el último cierre hasta hoy) -- si ya hay
-  // algún día transcurrido desde ese cierre.
-  if (hoy > ultimoCierre) {
-    const actual = pctDeUnMes(aportaciones, historial, ultimoCierre, hoy, primero ? 0 : null);
-    if (actual && actual.pct !== null) meses.push(Object.assign(actual, { enCurso: true }));
-  }
-  return meses;
-}
-
-// ============================================================
-// DATOS DE EJEMPLO (se usan solo si no hay datos reales aún)
-// ============================================================
-const gananciaNetaEjemplo = 298;
-const impuestoEjemplo = calcularImpuestos(gananciaNetaEjemplo);
-document.getElementById('kpi-impuestos').textContent = euro(impuestoEjemplo, 2);
-document.getElementById('kpi-impuestos-sub').textContent =
-  (impuestoEjemplo / gananciaNetaEjemplo * 100).toFixed(1) + '% efectivo sobre ' + euro(gananciaNetaEjemplo) + ' de ganancia';
-
-const capitalHist = [3255,3270,3290,3310,3305,3330,3360,3355,3380,3410,
-  3405,3430,3460,3455,3480,3510,3505,3520,3540,3535,3548,3553,3560,3555,3570,3580,3575,3590,3600,3610];
-const ciclosSemana = [3,5,4,7,6,4,5,6];
-const gananciaCiclosEjemplo = [7,2,9,4,12,3,15,1,8,5,11,6,4,9,3,14,2,7,5,10,3,6,9,2,8,4,11,3];
-const comisionesHist = [0.3,0.6,1.0,1.5,1.9,2.4,3.0,3.4,3.9,4.5,5.0,5.6,6.1,6.7,7.3,7.9,8.4,9.0,9.6,10.2];
-
-const movimientosEjemplo = [
-  {fecha:'2026-04-12 17:30', tipo:'BUY', precio:70700, importe:188.77, promedio:70747, resultado:null},
-  {fecha:'2026-04-12 15:00', tipo:'BUY', precio:71000, importe:179.63, promedio:71283, resultado:null},
-  {fecha:'2026-04-12 03:49', tipo:'BUY', precio:71400, importe:179.93, promedio:71525, resultado:null},
-  {fecha:'2026-04-10 09:12', tipo:'SELL', precio:72348, importe:356.00, promedio:71525, resultado:4.00},
-  {fecha:'2026-04-09 21:04', tipo:'BUY', precio:71400, importe:178.00, promedio:71525, resultado:null},
-  {fecha:'2026-04-09 18:22', tipo:'BUY', precio:71650, importe:178.00, promedio:71650, resultado:null},
-  {fecha:'2026-04-08 11:47', tipo:'SELL', precio:71817, importe:534.00, promedio:71000, resultado:5.30},
-];
-
-function pintarTabla(movs) {
-  const tbody = document.getElementById('tbody-movs');
-  tbody.innerHTML = '';
-  movs.forEach(m=>{
-    const tr = document.createElement('tr');
-    const tieneResultado = m.resultado !== null && m.resultado !== undefined && m.resultado !== '';
-    const resNum = tieneResultado ? parseNum(m.resultado) : null;
-    const resTxt = tieneResultado ? (resNum >= 0 ? '+' + euro(resNum,2) : euro(resNum,2)) : '—';
-    tr.innerHTML = `
-      <td>${m.fecha}</td>
-      <td><span class="tag ${m.tipo==='BUY'?'buy':'sell'}">${m.tipo}</span></td>
-      <td>${euro(parseNum(m.precio))}</td>
-      <td>${euro(parseNum(m.importe),2)}</td>
-      <td>${m.promedio ? euro(parseNum(m.promedio)) : '—'}</td>
-      <td class="${resTxt.startsWith('+')?'up':''}">${resTxt}</td>
-    `;
-    tbody.appendChild(tr);
-  });
-}
-pintarTabla(movimientosEjemplo);
-
-// ============================================================
-// GRÁFICAS (con datos de ejemplo; se sustituyen por reales si hay)
-// ============================================================
-let chartCapital, chartCiclos, chartDistrib, chartGanancia, chartBreakeven, chartComisiones, chartVentasPara100, chartEuroMedioCiclo, chartBeneficioMensual;
-
-// Datos vivos (€ y %) del beneficio por mes, para poder alternar sin
-// recalcular -- se rellenan con datos reales en actualizarDashboardConDatosReales.
-let datosBeneficioMensual = { labels: [], eur: [], pct: [], enCurso: [] };
-let modoBeneficioMensual = 'eur';
-
-// Colores de ejes/rejilla de las gráficas según el tema activo (mismos valores que --ink-dim y --line en el CSS)
-function coloresGrafico() {
-  const esClaro = document.documentElement.getAttribute('data-theme') === 'light';
-  return esClaro ? { inkDim:'#5c6e63', line:'#dde5e0' } : { inkDim:'#7f9186', line:'#1e2b23' };
-}
-
-function actualizarColoresGraficas() {
-  const c = coloresGrafico();
-  [chartCapital, chartCiclos, chartDistrib, chartGanancia, chartBreakeven, chartComisiones, chartVentasPara100, chartEuroMedioCiclo, chartBeneficioMensual].forEach(chart => {
-    if (!chart) return;
-    const escalas = chart.options.scales || {};
-    ['x','y'].forEach(eje => {
-      const escala = escalas[eje];
-      if (!escala) return;
-      if (escala.ticks) escala.ticks.color = c.inkDim;
-      if (escala.grid && escala.grid.color) escala.grid.color = c.line;
-    });
-    const leyenda = chart.options.plugins && chart.options.plugins.legend;
-    if (leyenda && leyenda.labels) leyenda.labels.color = c.inkDim;
-    chart.update();
-  });
-}
-
-function crearGraficas() {
-  const c = coloresGrafico();
-
-  chartCapital = new Chart(document.getElementById('chartCapital'), {
-    type:'line',
-    data:{ labels: capitalHist.map((_,i)=>i+1),
-      datasets:[{ data: capitalHist, borderColor:'#3ddc84', backgroundColor:'rgba(61,220,132,0.08)',
-        fill:true, tension:0.25, pointRadius:0, borderWidth:2 }] },
-    options:{ responsive:true, plugins:{legend:{display:false}},
-      scales:{ x:{display:false}, y:{ticks:{color:c.inkDim,font:{family:'JetBrains Mono',size:10}}, grid:{color:c.line}} } }
-  });
-
-  chartCiclos = new Chart(document.getElementById('chartCiclos'), {
-    type:'bar',
-    data:{ labels:['S1','S2','S3','S4','S5','S6','S7','S8'],
-      datasets:[{ data: ciclosSemana, backgroundColor:'#1f5c3f', hoverBackgroundColor:'#3ddc84', borderRadius:2 }] },
-    options:{ responsive:true, plugins:{legend:{display:false}},
-      scales:{ x:{ticks:{color:c.inkDim,font:{family:'JetBrains Mono',size:10}},grid:{display:false}},
-        y:{ticks:{color:c.inkDim,font:{family:'JetBrains Mono',size:10}},grid:{color:c.line}} } }
-  });
-
-  chartDistrib = new Chart(document.getElementById('chartDistrib'), {
-    type:'bar',
-    data:{ labels:['1-2','3-4','5-8','9-13','14-20'],
-      datasets:[{ data:[6,8,3,4,1], backgroundColor:'#1f5c3f', hoverBackgroundColor:'#3ddc84', borderRadius:2 }] },
-    options:{ responsive:true,
-      plugins:{legend:{display:false}, tooltip:{callbacks:{label:ctx=>ctx.parsed.y.toFixed(2)+'%'}}},
-      scales:{ x:{ticks:{color:c.inkDim,font:{family:'JetBrains Mono',size:10}},grid:{display:false}},
-        y:{ticks:{color:c.inkDim,font:{family:'JetBrains Mono',size:10},callback:v=>v.toFixed(1)+'%'},grid:{color:c.line}} } }
-  });
-
-  chartGanancia = new Chart(document.getElementById('chartGananciaCiclo'), {
-    type:'bar',
-    data:{ labels: gananciaCiclosEjemplo.map((_,i)=>i+1),
-      datasets:[{ data: gananciaCiclosEjemplo, backgroundColor: gananciaCiclosEjemplo.map(v=>v>=8?'#3ddc84':'#1f5c3f'), borderRadius:2 }] },
-    options:{ responsive:true, plugins:{legend:{display:false}},
-      scales:{ x:{display:false}, y:{ticks:{color:c.inkDim,font:{family:'JetBrains Mono',size:10},callback:v=>'€'+v}, grid:{color:c.line}} } }
-  });
-
-  chartBreakeven = new Chart(document.getElementById('chartBreakeven'), {
-    type:'bar',
-    data:{ labels:['Mes 1','Mes 2','Mes 3','Mes 4','Mes 5','Mes 6','Mes 7','Mes 8'],
-      datasets:[
-        {label:'Aportación', data:[150,150,150,150,150,150,150,150], backgroundColor:'#e0a530'},
-        {label:'Ganancia trading', data:[15,28,45,68,95,130,175,230], backgroundColor:'#3ddc84'}
-      ] },
-    options:{ responsive:true, plugins:{legend:{labels:{color:c.inkDim,font:{family:'JetBrains Mono',size:10}}}},
-      scales:{ x:{ticks:{color:c.inkDim,font:{family:'JetBrains Mono',size:10}},grid:{display:false}},
-        y:{ticks:{color:c.inkDim,font:{family:'JetBrains Mono',size:10},callback:v=>'€'+v}, grid:{color:c.line}} } }
-  });
-
-  chartComisiones = new Chart(document.getElementById('chartComisiones'), {
-    type:'line',
-    data:{ labels: comisionesHist.map((_,i)=>i+1),
-      datasets:[{ data: comisionesHist, borderColor:'#e0a530', backgroundColor:'rgba(224,165,48,0.08)',
-        fill:true, tension:0.2, pointRadius:0, borderWidth:2 }] },
-    options:{ responsive:true, plugins:{legend:{display:false}},
-      scales:{ x:{display:false}, y:{ticks:{color:c.inkDim,font:{family:'JetBrains Mono',size:10},callback:v=>'€'+(typeof v==='number'?v.toFixed(2):v)}, grid:{color:c.line}} } }
-  });
-
-  chartVentasPara100 = new Chart(document.getElementById('chartVentasPara100'), {
-    type:'bar',
-    data:{ labels:['1-2','3-4','5-8','9-13','14-20'],
-      datasets:[{ data:[30,8,4,2,1], backgroundColor:'#1f5c3f', hoverBackgroundColor:'#3ddc84', borderRadius:2 }] },
-    options:{ responsive:true, plugins:{legend:{display:false}},
-      scales:{ x:{ticks:{color:c.inkDim,font:{family:'JetBrains Mono',size:10}},grid:{display:false}},
-        y:{ticks:{color:c.inkDim,font:{family:'JetBrains Mono',size:10}},grid:{color:c.line}} } }
-  });
-
-  chartEuroMedioCiclo = new Chart(document.getElementById('chartEuroMedioCiclo'), {
-    type:'bar',
-    data:{ labels:['1-2','3-4','5-8','9-13','14-20'],
-      datasets:[{ data:[3.3,12.5,25,50,100], backgroundColor:'#1f5c3f', hoverBackgroundColor:'#3ddc84', borderRadius:2 }] },
-    options:{ responsive:true, plugins:{legend:{display:false}},
-      scales:{ x:{ticks:{color:c.inkDim,font:{family:'JetBrains Mono',size:10}},grid:{display:false}},
-        y:{ticks:{color:c.inkDim,font:{family:'JetBrains Mono',size:10},callback:v=>'€'+v}, grid:{color:c.line}} } }
-  });
-
-  // Beneficio por mes -- datos de ejemplo, se sustituyen por reales si hay
-  // aportaciones + historial de capital.
-  datosBeneficioMensual = {
-    labels: ['ago 26', 'sept 26 (en curso)'],
-    eur: [92, 56],
-    pct: [20, 12],
-    enCurso: [false, true]
+function pintarEscalera() {
+  const L = T.lotes, caja = $('escalera');
+  $('s-escalera').hidden = !L;
+  if (!L) return;
+  const compras = T.estado.bot.compras, p = T.btcUsdc, E = escalera(L, compras, p), falta = v => masPct(v / p - 1);
+  $('guia-escalera').textContent = `Arriba, ${cuantos(L.lotes.length, 'lote que espera', 'lotes que esperan')} venderse. Abajo, ${cuantos(compras.length, 'compra puesta', 'compras puestas')}. Precios en USDC, a escala.`;
+  $('viejos').textContent = L.viejos ? `Más arriba, fuera del dibujo: ${cuantos(L.viejos, 'lote viejo', 'lotes viejos')} desde ${num(L.primerViejo)} (${falta(L.primerViejo)})` : '';
+  const ancho = Math.round(Math.min(360, Math.max(96, caja.clientWidth * 0.4))), fin = ancho - 28, x = fin - 8;
+  const arriba = Math.min(E.yPrecio, ...E.peldanos.map(q => q.y)) - 12, abajo = Math.max(E.yPrecio, ...E.peldanos.map(q => q.y)) + 12;
+  caja.innerHTML = `<svg width="${ancho}" height="${E.alto}" role="img" aria-label="${E.marcas.map(m => `${m.texto}: ${num(m.precio)}`).join('. ')}. Precio ahora: ${num(p)}.">`
+    + `<path class="lateral" d="M4 ${arriba}V${abajo}M${fin - 4} ${arriba}V${abajo}"/>`
+    + E.marcas.map(m => `<path class="guion" d="M${fin} ${m.y}L${ancho - 4} ${m.yTexto}"/>`).join('')
+    + E.peldanos.map(q => `<path class="peldano ${q.tipo}" d="M8 ${q.y}H${x}"/>`).join('')
+    + `<path class="ahora" d="M0 ${E.yPrecio}H${ancho - 6}"/></svg>`
+    + E.marcas.map(m => `<div class="marca" style="left:${ancho}px;top:${m.yTexto}px"><span>${m.texto}</span> ${num(m.precio)} <span>${falta(m.precio)}</span></div>`).join('')
+    + `<div class="marca precio" style="left:${ancho}px;top:${E.yPrecio}px">BTC ahora ${num(p)}</div>`;
+  const svg = caja.querySelector('svg'), dibujados = [...svg.querySelectorAll('.peldano')];
+  const texto = q => q.tipo === 'compra' ? `Compra puesta a ${num(q.precio)}, de unos ${eur(L.porCompra)}. BTC tiene que llegar al ${falta(q.precio)}.`
+    : q.tipo === 'subiendo' ? `Lote ${q.lote.id}, comprado a ${num(q.lote.compra)}. El bot acompaña la subida y vende si baja a ${num(q.precio)}.`
+    : `Lote ${q.lote.id}, comprado a ${num(q.lote.compra)}. Vende desde ${num(q.precio)} (${falta(q.precio)}).`;
+  $('detalle').textContent = E.peldanos.length ? 'Toca un peldaño para ver su detalle.' : 'No hay compras ni lotes nuevos.';
+  svg.onpointermove = svg.onpointerdown = ev => {
+    if (!E.peldanos.length) return;
+    const y = ev.clientY - svg.getBoundingClientRect().top;
+    const i = E.peldanos.reduce((a, q, k) => Math.abs(q.y - y) < Math.abs(E.peldanos[a].y - y) ? k : a, 0);
+    dibujados.forEach((d, k) => d.classList.toggle('elegido', k === i));
+    $('detalle').textContent = texto(E.peldanos[i]);
   };
-  chartBeneficioMensual = new Chart(document.getElementById('chartBeneficioMensual'), {
-    type:'bar',
-    data:{ labels: datosBeneficioMensual.labels,
-      datasets:[{ data: datosBeneficioMensual.eur,
-        backgroundColor: datosBeneficioMensual.eur.map((v,i) => datosBeneficioMensual.enCurso[i] ? 'rgba(61,220,132,0.4)' : (v>=0?'#3ddc84':'#e05a4e')),
-        borderRadius:2 }] },
-    options:{ responsive:true, plugins:{legend:{display:false},
-        tooltip:{callbacks:{label:ctx => modoBeneficioMensual==='eur' ? euro(ctx.parsed.y,2) : ctx.parsed.y.toFixed(2)+'%'}}},
-      scales:{ x:{ticks:{color:c.inkDim,font:{family:'JetBrains Mono',size:10}},grid:{display:false}},
-        y:{ticks:{color:c.inkDim,font:{family:'JetBrains Mono',size:10},callback:v=>modoBeneficioMensual==='eur'?'€'+v:v+'%'}, grid:{color:c.line}} } }
-  });
-}
-crearGraficas();
-
-// Alterna el gráfico de beneficio mensual entre € y %.
-function cambiarModoBeneficioMensual(modo) {
-  modoBeneficioMensual = modo;
-  document.getElementById('btn-beneficio-eur').classList.toggle('active', modo === 'eur');
-  document.getElementById('btn-beneficio-pct').classList.toggle('active', modo === 'pct');
-  if (!chartBeneficioMensual) return;
-  const datos = modo === 'eur' ? datosBeneficioMensual.eur : datosBeneficioMensual.pct;
-  chartBeneficioMensual.data.labels = datosBeneficioMensual.labels;
-  chartBeneficioMensual.data.datasets[0].data = datos;
-  chartBeneficioMensual.data.datasets[0].backgroundColor = datos.map((v,i) =>
-    datosBeneficioMensual.enCurso[i] ? 'rgba(61,220,132,0.4)' : (v>=0?'#3ddc84':'#e05a4e'));
-  chartBeneficioMensual.update();
 }
 
-// ============================================================
-// CONEXIÓN A DATOS REALES — Google Sheet publicado como CSV
-// ============================================================
-const SHEET_CSV_URL = "https://docs.google.com/spreadsheets/d/e/2PACX-1vQd7L9Uy5LwBa3WAmMVXr3NCi-eZneqnIGKglKl2qNIG9xf7WTEH25EzM9BvMzZeSqiDuVfuXJQYVBw/pub?gid=0&single=true&output=csv";
-const SHEET_HISTORIAL_CSV_URL = "https://docs.google.com/spreadsheets/d/e/2PACX-1vQd7L9Uy5LwBa3WAmMVXr3NCi-eZneqnIGKglKl2qNIG9xf7WTEH25EzM9BvMzZeSqiDuVfuXJQYVBw/pub?gid=89090495&single=true&output=csv";
-const SHEET_APORTACIONES_CSV_URL = "https://docs.google.com/spreadsheets/d/e/2PACX-1vQd7L9Uy5LwBa3WAmMVXr3NCi-eZneqnIGKglKl2qNIG9xf7WTEH25EzM9BvMzZeSqiDuVfuXJQYVBw/pub?gid=1515562456&single=true&output=csv";
-
-// Parser CSV robusto: respeta comillas, comas dentro de campos entrecomillados
-// y, sobre todo, campos vacíos intermedios (el parser anterior con una regex
-// simple los saltaba y desalineaba todas las columnas siguientes).
-function parseCSVLine(line) {
-  const result = [];
-  let cur = '';
-  let inQuotes = false;
-  for (let i = 0; i < line.length; i++) {
-    const c = line[i];
-    if (inQuotes) {
-      if (c === '"') {
-        if (line[i + 1] === '"') { cur += '"'; i++; }
-        else { inQuotes = false; }
-      } else {
-        cur += c;
-      }
-    } else {
-      if (c === '"') {
-        inQuotes = true;
-      } else if (c === ',') {
-        result.push(cur);
-        cur = '';
-      } else {
-        cur += c;
-      }
-    }
-  }
-  result.push(cur);
-  return result;
+function pintarEvolucion() {
+  const porDia = new Map();
+  T.historial.forEach(h => porDia.set(claveDia(h.fecha), h));        // última lectura de cada día
+  const d = [...porDia.values()];
+  const metido = f => T.aportaciones.filter(a => a.fecha <= f).reduce((s, a) => s + a.importe, 0);
+  const dif = T.valor - T.todoBTC;
+  $('guia-evolucion').textContent = `Con los mismos ingresos y todo en BTC tendrías ${eur(T.todoBTC)}: el bot va ${eur(Math.abs(dif))} por ${dif >= 0 ? 'encima' : 'debajo'}. Si la línea azul está por encima de la naranja, el bot aporta algo frente a comprar y esperar.`;
+  $('ley-evolucion').innerHTML = `<span><i style="color:var(--s1)"></i>Tu cuenta</span><span><i style="color:var(--s2)"></i>Todo en BTC</span><span><i class="guion" style="color:var(--ink-dim)"></i>Lo invertido</span>`;
+  cambiar('evolucion', { type: 'line',
+    data: { labels: d.map(h => h.fecha.toLocaleDateString('es-ES', { day: 'numeric', month: 'short' })), datasets: [
+      linea('Tu cuenta', d.map(h => h.valor), css('--s1')),
+      linea('Todo en BTC', d.map(h => btcSiTodoEnBTC(T.aportaciones, T.precio, h.fecha) * T.precio(h.fecha)), css('--s2')),
+      linea('Lo invertido', d.map(h => metido(h.fecha)), css('--ink-dim'), true)] },
+    options: opcionesGrafica(eur) });
 }
 
-function parseCSV(text) {
-  const lines = text.trim().split("\n");
-  const headers = parseCSVLine(lines[0]).map(h => h.trim());
-  return lines.slice(1).map(line => {
-    const vals = parseCSVLine(line);
-    const row = {};
-    headers.forEach((h, i) => {
-      row[h] = (vals[i] || "").trim();
-    });
-    return row;
-  });
+function pintarMeses() {
+  const g = verMeses === 'ganado', v = T.meses.map(m => g ? m.ganado : m.cambio);
+  $('ver-ganado').setAttribute('aria-pressed', g); $('ver-cambio').setAttribute('aria-pressed', !g);
+  $('tit-meses').textContent = g ? 'Ganado en ventas' : 'Cambio del valor total';
+  $('guia-meses').textContent = g ? 'Solo lo cerrado, sin comisiones. Es lo que depende del bot.'
+    : 'Incluye el BTC sin vender. Lo que metes no cuenta como ganancia.';
+  const op = opcionesGrafica(x => mas(x, 0));
+  op.plugins.tooltip.callbacks.label = c => ' ' + mas(c.parsed.y, 2);
+  cambiar('meses', { type: 'bar', data: { labels: T.meses.map(m => m.fecha.toLocaleDateString('es-ES', { month: 'short' }) + (m.enCurso ? ' (en curso)' : '')),
+    datasets: [{ data: v, backgroundColor: v.map(x => css(x < 0 ? '--mal' : '--s1')), maxBarThickness: 24, borderRadius: 4 }] }, options: op });
+  const c = (x, dec) => x === null ? '—' : `<span class="${x < 0 ? 'mal' : ''}">${mas(x, dec)}</span>`, s = k => T.meses.reduce((a, m) => a + (m[k] || 0), 0);
+  $('t-meses').innerHTML = T.meses.map(m => fila([nombreMes(m.fecha) + (m.enCurso ? ' <span class="tenue">en curso</span>' : ''), eur(m.metido), m.ventas,
+    c(m.ganado, 2), c(m.cambio, 2), m.valor === null ? '—' : eur(m.valor)])).reverse().join('')
+    + fila(['Total', eur(s('metido')), s('ventas'), c(s('ganado'), 2), c(s('cambio'), 2), ''], 'total');
 }
 
-async function cargarDatosReales() {
-  try {
-    const res = await fetch(SHEET_CSV_URL, {cache:"no-store"});
-    if (!res.ok) throw new Error("No se pudo leer el Sheet");
-    const text = await res.text();
-    const filas = parseCSV(text).filter(r => r.Fecha && r.Tipo);
-    return filas;
-  } catch (e) {
-    console.error("Error cargando datos reales:", e);
-    return null;
-  }
+function pintarEstrategia() {
+  const L = T.lotes;
+  if (!L) { $('s-estrategia').hidden = true; return; }
+  const r = L.rent, dif = T.valor - T.todoBTC, precio = v => num(v) + ' USDC';
+  const lect = [];
+  lect.push(L.nVentas < 30 ? `<b>Aún es pronto para tocar nada.</b> El bot lleva ${cuantos(L.nVentas, 'venta', 'ventas')}. Espera a unas 30 y cambia una sola cosa cada vez.`
+    : `<b>Ya hay ventas para comparar.</b> Son ${num(L.nVentas)}. Si cambias algo, que sea una sola cosa, y espera otras 30.`);
+  if (L.parte !== null) lect.push(`<b>De cada 100 €, trabajan ${num(L.parte * 100)}.</b> El resto está en ${cuantos(L.viejos, 'lote viejo', 'lotes viejos')}${L.viejos ? `, que empiezan a venderse a ${precio(L.primerViejo)} (BTC tiene que subir un ${pct(L.primerViejo / T.btcUsdc - 1, 0)})` : ''}.`);
+  lect.push(L.compras ? `<b>Hay compras hasta ${precio(L.redMin)}.</b> Si BTC baja más de un ${pct(-L.red)}, el bot se queda sin comprar hasta que venda o metas dinero.`
+    : '<b>No hay compras puestas.</b> El bot no comprará hasta que venda algo o metas dinero.');
+  if (L.atascados) lect.push(`<b>${cuantos(L.atascados, 'lote lleva', 'lotes llevan')} más de 30 días sin venderse.</b> Si el número crece, las compras se están quedando arriba.`);
+  $('lecturas').innerHTML = lect.map(x => `<li>${x}</li>`).join('');
+
+  const rDias = r ? Math.max(1, Math.round(r.dias)) : 0;
+  $('datos').innerHTML = [
+    ['Dinero trabajando', L.parte === null ? '—' : pct(L.parte, 0), `${eur(L.trabajando)} de ${eur(T.valor)}. Si baja mes a mes, se están atascando lotes.`],
+    ['Rentabilidad de ese dinero', r ? masPct(r.pct, 2) : '—', r ? `${rDias === 1 ? 'Último día' : 'Últimos ' + rDias + ' días'}: ${mas(r.ganado, 2)} con ${eur(r.medio)} de media. Es la nota del bot, sin los lotes viejos.` : 'Aún no hay datos.'],
+    ['Ganancia por venta', L.pctMedio === null ? '—' : masPct(L.pctMedio, 2), `Media de ${cuantos(L.nVentas, 'venta', 'ventas')}, sin comisiones. Debería quedarse cerca del 1 % o más.`],
+    ['Ventas al día', r ? num(r.ventas / Math.max(1, r.dias), 1) : '—', 'Si baja mucho, falta movimiento o las compras están demasiado separadas.'],
+    ['Días de compra a venta', dias(L.diasMedio), `El lote abierto más antiguo lleva ${dias(L.diasAbiertos)} días. Cuanto menos, más vueltas da el dinero.`],
+    ['Red de compras', L.red === null ? 'Sin red' : 'hasta ' + pct(L.red), `${cuantos(L.compras, 'compra puesta', 'compras puestas')} de ${eur(L.porCompra)}. Es la bajada de BTC que el bot aún puede aprovechar.`]
+  ].map(([n, v, t]) => `<div class="dato"><div class="nombre">${n}</div><div class="valor">${v}</div><div class="nota">${t}</div></div>`).join('');
 }
 
-async function cargarHistorialCapital() {
-  try {
-    const res = await fetch(SHEET_HISTORIAL_CSV_URL, {cache:"no-store"});
-    if (!res.ok) throw new Error("No se pudo leer Historial");
-    const text = await res.text();
-    return parseCSV(text).filter(r => r.Fecha && r.CapitalTotalEUR);
-  } catch (e) {
-    console.error("Error cargando historial de capital:", e);
-    return null;
-  }
+function pintarLotes() {
+  const L = T.lotes;
+  if (!L) { $('s-lotes').hidden = true; return; }
+  $('guia-lotes').textContent = 'Precios en USDC. Al llegar a «vende desde», el bot acompaña la subida y vende cuando el precio se da la vuelta.'
+    + (L.viejos ? ` Aparte quedan ${cuantos(L.viejos, 'lote viejo', 'lotes viejos')}, desde ${num(L.primerViejo)}.` : '');
+  $('t-lotes').innerHTML = L.lotes.map(l => fila([l.id, num(l.compra), num(l.venta),
+    l.stop ? `Acompañando, vende a ${num(l.stop)}` : l.falta > 0 ? pct(l.falta) : 'Ya ha llegado', dias(l.dias)])).join('') || fila(['Ninguno', '', '', '', '']);
+  const v = T.ventas.filter(x => x.bot !== 'antiguo').slice(-15).reverse();
+  $('t-ventas').innerHTML = v.map(x => fila([fechaCorta(x.fecha) + (x.bot === 'viejo' ? ' <span class="tenue">lote viejo</span>' : ''), num(x.compra), num(x.venta),
+    `<span class="${x.eur < 0 ? 'mal' : ''}">${mas(x.eur, 2)}</span>`, x.pct === null ? '—' : masPct(x.pct, 2), dias(x.dias)])).join('') || fila(['Aún ninguna', '', '', '', '', '']);
 }
 
-async function cargarAportaciones() {
-  try {
-    const res = await fetch(SHEET_APORTACIONES_CSV_URL, {cache:"no-store"});
-    if (!res.ok) throw new Error("No se pudo leer Aportaciones");
-    const text = await res.text();
-    return parseCSV(text).filter(r => r.Fecha && r.Importe);
-  } catch (e) {
-    console.error("Error cargando aportaciones:", e);
-    return null;
-  }
+function pintarHacienda() {
+  const hoy = new Date().getFullYear();
+  $('t-fiscal').innerHTML = T.fiscal.slice().reverse().map(a => fila([a.anio + (a.anio === hoy ? ' <span class="tenue">en curso</span>' : ''), mas(a.ganancias, 2), a.perdidas ? `<span class="mal">${mas(-a.perdidas, 2)}</span>` : '0 €',
+    `<span class="${a.neto < 0 ? 'mal' : ''}">${mas(a.neto, 2)}</span>`, `<b>${eur(a.pagar, 2)}</b>`, eur(a.pagarMax, 2)])).join('');
+  $('comisiones').textContent = `Bitvavo ha cobrado ${eur(T.comisiones, 2)} de comisiones desde el principio. Ya están descontadas en todo lo de arriba.`;
 }
 
-function actualizarDashboardConDatosReales(filasOriginales, historial, aportaciones) {
-  document.getElementById('placeholder-note').style.display = 'none';
-
-  // Agrupamos fills parciales de una misma venta antes de nada, para que
-  // todos los cálculos posteriores (nº de ciclos, gráficas, tabla) usen ya
-  // el dato correcto en vez del nº de filas SELL en bruto del Sheet.
-  const filas = agruparVentasParciales(filasOriginales);
-
-  const ventas = filas.filter(r => r.Tipo === 'SELL');
-  const comprasTotales = filas.filter(r => r.Tipo === 'BUY');
-  const gananciaBruta = ventas.reduce((sum, v) => sum + (parseNum(v.Resultado) || 0), 0);
-
-  // Solo cuentan para "posición abierta" las compras registradas DESPUÉS
-  // de la última venta: las compras de ciclos ya vendidos no deben seguir
-  // sumando.
-  const indiceUltimaVenta = filas.reduce((idx, r, i) => r.Tipo === 'SELL' ? i : idx, -1);
-  const comprasActivas = filas.filter((r, i) => r.Tipo === 'BUY' && i > indiceUltimaVenta);
-  const capitalInvertido = comprasActivas.reduce((sum, c) => sum + (parseNum(c.Importe) || 0), 0);
-
-  // "Resultado" (por fila) no resta la comisión de esa operación -- para que
-  // "neto de comisiones" sea cierto, restamos las comisiones ya REALIZADAS
-  // (todo el histórico excepto las compras de la posición todavía abierta:
-  // esas aún no han generado ni ganancia ni pérdida, así que su comisión no
-  // debe descontarse de la ganancia ya cerrada).
-  const comisionesRealizadas = filas
-    .filter(r => !comprasActivas.includes(r))
-    .reduce((sum, r) => sum + (parseNum(r.Comision) || 0), 0);
-  const gananciaTotal = gananciaBruta - comisionesRealizadas;
-
-  // "Capital total" = valor real de la cuenta en Bitvavo (EUR + BTC al
-  // precio actual), que el bot escribe aparte en las columnas
-  // EstadoFecha / PortfolioTotalEUR (no forman parte del histórico de
-  // operaciones). Si todavía no existen esas columnas, se usa como
-  // respaldo lo invertido en la posición activa.
-  const filasConPortfolio = filas.filter(r => r.PortfolioTotalEUR);
-  const estadoRow = filasConPortfolio.length > 0 ? filasConPortfolio[filasConPortfolio.length - 1] : null;
-  const portfolioTotal = estadoRow ? parseNum(estadoRow.PortfolioTotalEUR) : null;
-
-  if (portfolioTotal !== null) {
-    document.getElementById('kpi-capital').textContent = euro(portfolioTotal, 2);
-    document.getElementById('kpi-capital-sub').textContent = 'actualizado ' + estadoRow.EstadoFecha;
-  } else {
-    document.getElementById('kpi-capital').textContent = euro(capitalInvertido);
-    document.getElementById('kpi-capital-sub').textContent = comprasActivas.length + ' compras activas registradas';
-  }
-
-  // "Ganancia" real: capital total en cuenta menos todo lo que has ido
-  // metiendo (aportaciones reales detectadas por el bot desde el historial
-  // de depósitos de Bitvavo). Es el número que de verdad coincide con "lo
-  // invertido vs. lo ganado" -- mucho más fiable que intentar netear
-  // comisiones ciclo a ciclo, que depende de cómo se calcule Resultado.
-  const capitalActual = portfolioTotal !== null ? portfolioTotal : capitalInvertido;
-  let aportacionTotal = 0;
-  if (aportaciones && aportaciones.length > 0) {
-    aportacionTotal = aportaciones.reduce((sum, a) => sum + (parseNum(a.Importe) || 0), 0);
-  }
-  const gananciaReal = aportacionTotal > 0 ? (capitalActual - aportacionTotal) : null;
-
-  if (gananciaReal !== null) {
-    document.getElementById('kpi-ganancia').textContent = (gananciaReal >= 0 ? '+' : '') + euro(gananciaReal, 2);
-    const ponderado = capitalMedioPonderado(aportaciones);
-    if (ponderado && ponderado.capitalMedio > 0) {
-      const pctSobreCapitalMedio = gananciaReal / ponderado.capitalMedio * 100;
-      document.getElementById('kpi-ganancia-sub').textContent =
-        (pctSobreCapitalMedio >= 0 ? '+' : '') + pctSobreCapitalMedio.toFixed(2) + '% real · ' +
-        'capital medio ' + euro(ponderado.capitalMedio, 2) + ' (' + Math.round(ponderado.dias) + 'd) · ' +
-        euro(capitalActual, 2) + ' actual − ' + euro(aportacionTotal, 2) + ' aportado';
-    } else {
-      const pctSobreAportado = gananciaReal / aportacionTotal * 100;
-      document.getElementById('kpi-ganancia-sub').textContent =
-        euro(capitalActual, 2) + ' capital − ' + euro(aportacionTotal, 2) + ' aportado · ' +
-        (pctSobreAportado >= 0 ? '+' : '') + pctSobreAportado.toFixed(2) + '%';
-    }
-  } else {
-    document.getElementById('kpi-ganancia').textContent = (gananciaTotal >= 0 ? '+' : '') + euro(gananciaTotal, 2);
-    document.getElementById('kpi-ganancia-sub').textContent =
-      'neto de comisiones · ' + ventas.length + ' ventas (sin datos de aportaciones aún)';
-  }
-
-  document.getElementById('kpi-ciclos').textContent = ventas.length;
-  document.getElementById('kpi-ciclos-sub').textContent = comprasTotales.length + ' compras totales · desde el inicio';
-
-  document.getElementById('kpi-posicion').textContent = capitalInvertido > 0 ? euro(capitalInvertido, 2) : '—';
-  // La columna "Promedio" del Sheet solo la rellena el bot en las filas de
-  // VENTA -- en las compras siempre está vacía. Para la posición activa
-  // (que aún no se ha vendido) calculamos aquí la media ponderada real:
-  // € totales invertidos / BTC totales comprados en esas compras.
-  const btcActivo = comprasActivas.reduce((sum, c) => {
-    const precio = parseNum(c.Precio);
-    const importe = parseNum(c.Importe);
-    return sum + (precio > 0 ? importe / precio : 0);
-  }, 0);
-  const promedioActivo = btcActivo > 0 ? capitalInvertido / btcActivo : null;
-  document.getElementById('kpi-posicion-sub').textContent = comprasActivas.length > 0 ?
-    (comprasActivas.length + ' compras · prom. ' + (promedioActivo !== null ? euro(promedioActivo) : '—')) : 'sin posición abierta';
-
-  const gananciaParaImpuestos = gananciaReal !== null ? gananciaReal : gananciaTotal;
-  const impuestoEstimado = calcularImpuestos(Math.max(gananciaParaImpuestos, 0));
-  document.getElementById('kpi-impuestos').textContent = euro(impuestoEstimado,2);
-  document.getElementById('kpi-impuestos-sub').textContent =
-    (gananciaParaImpuestos > 0 ? (impuestoEstimado / gananciaParaImpuestos * 100).toFixed(1) : '0') + '% efectivo sobre ' + euro(gananciaParaImpuestos,2);
-
-  // Comisiones acumuladas reales (todas las filas con comisión registrada,
-  // en orden cronológico tal como están en el Sheet).
-  const comisionesReales = [];
-  let acumComision = 0;
-  filas.forEach(r => {
-    if (r.Comision) {
-      acumComision += parseNum(r.Comision);
-      comisionesReales.push(acumComision);
-    }
-  });
-  if (comisionesReales.length > 0 && chartComisiones) {
-    chartComisiones.data.labels = comisionesReales.map((_, i) => i + 1);
-    chartComisiones.data.datasets[0].data = comisionesReales;
-    chartComisiones.update();
-    document.getElementById('chart-comisiones-range').textContent =
-      'total ' + euro(acumComision, 2);
-  }
-
-  // Ciclos por semana: agrupa las ventas reales por semana (lunes de inicio).
-  function claveSemana(fecha) {
-    const d = parseFechaFlexible(fecha);
-    const diaSemana = (d.getDay() + 6) % 7; // lunes=0 ... domingo=6
-    const lunes = new Date(d);
-    lunes.setDate(d.getDate() - diaSemana);
-    lunes.setHours(0, 0, 0, 0);
-    return lunes.toISOString().slice(0, 10);
-  }
-  if (ventas.length > 0 && chartCiclos) {
-    const semanaMap = new Map();
-    ventas.forEach(v => {
-      const key = claveSemana(v.Fecha);
-      semanaMap.set(key, (semanaMap.get(key) || 0) + 1);
-    });
-    const ultimasSemanas = Array.from(semanaMap.entries()).slice(-8);
-    chartCiclos.data.labels = ultimasSemanas.map(([k]) =>
-      new Date(k + 'T00:00:00').toLocaleDateString('es-ES', {day:'2-digit', month:'2-digit'}));
-    chartCiclos.data.datasets[0].data = ultimasSemanas.map(([, v]) => v);
-    chartCiclos.update();
-    document.getElementById('chart2-range').textContent = 'últimas ' + ultimasSemanas.length + ' sem.';
-  }
-
-  // Rentabilidad por tamaño de ciclo: % medio de retorno de cada venta,
-  // agrupado por nº de compras que la formaron. El % (no el € bruto) es lo
-  // que hace comparables ciclos de tamaños muy distintos -- un ciclo de 15
-  // compras mueve mucho más capital que uno de 1-2, así que comparar euros
-  // totales favorecería siempre a los ciclos grandes sin decir nada de si
-  // "rinden mejor". Capital del ciclo = Importe - Resultado (lo que costó
-  // el BTC vendido), % = Resultado / capital del ciclo.
-  if (ventas.length > 0 && chartDistrib) {
-    let comprasEnCiclo = 0;
-    const ciclosInfo = [];
-    filas.forEach(r => {
-      if (r.Tipo === 'BUY') {
-        comprasEnCiclo++;
-      } else if (r.Tipo === 'SELL') {
-        const importe = parseNum(r.Importe);
-        const resultado = parseNum(r.Resultado);
-        const capitalCiclo = importe - resultado;
-        ciclosInfo.push({
-          compras: comprasEnCiclo,
-          pct: capitalCiclo > 0 ? (resultado / capitalCiclo * 100) : null
-        });
-        comprasEnCiclo = 0;
-      }
-    });
-    function bucketDe(n) {
-      if (n <= 2) return '1-2';
-      if (n <= 4) return '3-4';
-      if (n <= 8) return '5-8';
-      if (n <= 13) return '9-13';
-      if (n <= 20) return '14-20';
-      return '21+';
-    }
-    const buckets = {};
-    ciclosInfo.forEach(c => {
-      if (c.pct === null) return;
-      const b = bucketDe(c.compras);
-      if (!buckets[b]) buckets[b] = { suma: 0, sumaCompras: 0, n: 0 };
-      buckets[b].suma += c.pct;
-      buckets[b].sumaCompras += c.compras;
-      buckets[b].n += 1;
-    });
-    const ordenBuckets = ['1-2', '3-4', '5-8', '9-13', '14-20', '21+'];
-    const etiquetasDistrib = ordenBuckets.filter(k => buckets[k]);
-    chartDistrib.data.labels = etiquetasDistrib.map(k => k + ' (' + buckets[k].n + ')');
-    chartDistrib.data.datasets[0].data = etiquetasDistrib.map(k => buckets[k].suma / buckets[k].n);
-    chartDistrib.update();
-
-    // € medio por ciclo y ventas necesarias para llegar al 10% del capital,
-    // por tamaño de ciclo. En vez de promediar los € históricos de cada
-    // venta (que se descuadra cada vez que aportamos capital, porque el
-    // monto por orden cambia), separamos lo que SÍ es estable -- el % medio
-    // de retorno de cada profundidad, y el nº medio de compras que la
-    // componen -- de lo único que depende del momento actual: el monto de
-    // orden de HOY (capital actual / 15 órdenes). Así el € estimado siempre
-    // refleja la escala de capital de ahora mismo, no una mezcla del pasado.
-    const N_ORDENES = 15;
-    const OBJETIVO_PCT_CAPITAL = 10;
-    const montoOrdenActual = (capitalActual * 0.995) / N_ORDENES;
-    const bucketsPositivos = etiquetasDistrib.filter(k => buckets[k].suma / buckets[k].n > 0);
-    const eurMedioHoy = k => {
-      const avgPct = buckets[k].suma / buckets[k].n;
-      const avgCompras = buckets[k].sumaCompras / buckets[k].n;
-      return avgCompras * montoOrdenActual * (avgPct / 100);
-    };
-    if (chartEuroMedioCiclo) {
-      chartEuroMedioCiclo.data.labels = bucketsPositivos.map(k => k + ' (' + buckets[k].n + ')');
-      chartEuroMedioCiclo.data.datasets[0].data = bucketsPositivos.map(eurMedioHoy);
-      chartEuroMedioCiclo.update();
-    }
-    if (chartVentasPara100) {
-      const objetivoEuros = capitalActual * (OBJETIVO_PCT_CAPITAL / 100);
-      chartVentasPara100.data.labels = bucketsPositivos.map(k => k + ' (' + buckets[k].n + ')');
-      chartVentasPara100.data.datasets[0].data = bucketsPositivos.map(k => Math.ceil(objetivoEuros / eurMedioHoy(k)));
-      chartVentasPara100.update();
-    }
-  }
-
-  // Ganancia por ciclo: resultado real de cada venta (últimos 30 ciclos).
-  if (ventas.length > 0 && chartGanancia) {
-    const gananciaCiclos = ventas.map(v => parseNum(v.Resultado)).slice(-30);
-    chartGanancia.data.labels = gananciaCiclos.map((_, i) => i + 1);
-    chartGanancia.data.datasets[0].data = gananciaCiclos;
-    chartGanancia.data.datasets[0].backgroundColor = gananciaCiclos.map(v => v >= 0 ? '#3ddc84' : '#e05a4e');
-    chartGanancia.update();
-  }
-
-  // Capital acumulado: histórico real guardado por el Apps Script cada 30 min
-  // en la pestaña "Historial" (Fecha, CapitalTotalEUR).
-  if (historial && historial.length > 0 && chartCapital) {
-    chartCapital.data.labels = historial.map(h => h.Fecha);
-    chartCapital.data.datasets[0].data = historial.map(h => parseNum(h.CapitalTotalEUR));
-    chartCapital.update();
-    document.getElementById('chart1-range').textContent = historial.length + ' puntos registrados';
-  }
-
-  // Aportación vs. ganancia trading, por mes: aportación acumulada (real,
-  // desde el historial de depósitos de Bitvavo) frente a la ganancia
-  // acumulada en ese mismo mes (capital real de ese mes menos lo aportado
-  // hasta entonces). La ganancia solo puede calcularse desde que existe
-  // "Historial" -- los meses anteriores solo muestran la barra de aportación.
-  if (aportaciones && aportaciones.length > 0 && chartBreakeven) {
-    function claveMes(fechaStr) {
-      const d = parseFechaFlexible(fechaStr);
-      return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0');
-    }
-    const aportPorMes = new Map();
-    aportaciones.forEach(a => {
-      const key = claveMes(a.Fecha);
-      aportPorMes.set(key, (aportPorMes.get(key) || 0) + (parseNum(a.Importe) || 0));
-    });
-    const capitalPorMes = new Map();
-    if (historial && historial.length > 0) {
-      historial.forEach(h => {
-        capitalPorMes.set(claveMes(h.Fecha), parseNum(h.CapitalTotalEUR));
-      });
-    }
-    const mesesOrdenados = Array.from(aportPorMes.keys()).sort();
-    let aportAcumulada = 0;
-    const datosAportacion = [];
-    const datosGanancia = [];
-    mesesOrdenados.forEach(mes => {
-      aportAcumulada += aportPorMes.get(mes);
-      datosAportacion.push(aportAcumulada);
-      const capitalMes = capitalPorMes.get(mes);
-      datosGanancia.push(capitalMes !== undefined ? (capitalMes - aportAcumulada) : null);
-    });
-    chartBreakeven.data.labels = mesesOrdenados;
-    chartBreakeven.data.datasets[0].data = datosAportacion;
-    chartBreakeven.data.datasets[1].data = datosGanancia;
-    chartBreakeven.update();
-  }
-
-  // Beneficio por mes (€ y %), anclado al día de tu primera aportación --
-  // misma lógica de "mes cerrado" que el simulador fiscal, más el mes actual
-  // en curso (parcial, se va actualizando solo según pasan los días).
-  if (aportaciones && aportaciones.length > 0 && historial && historial.length > 0 && chartBeneficioMensual) {
-    const meses = mesesConBeneficio(aportaciones, historial);
-    if (meses.length > 0) {
-      datosBeneficioMensual = {
-        labels: meses.map(m => m.inicio.toLocaleDateString('es-ES', {month:'short', year:'2-digit'}) + (m.enCurso ? ' (en curso)' : '')),
-        eur: meses.map(m => Math.round(m.ganancia * 100) / 100),
-        pct: meses.map(m => Math.round(m.pct * 100) / 100),
-        enCurso: meses.map(m => m.enCurso)
-      };
-      cambiarModoBeneficioMensual(modoBeneficioMensual);
-    }
-  }
-
-  pintarTabla(filas.slice(-15).reverse().map(m => ({
-    fecha: m.Fecha, tipo: m.Tipo, precio: m.Precio, importe: m.Importe,
-    promedio: m.Promedio, resultado: m.Resultado
-  })));
-
-  // OJO: "ahora" es la hora del NAVEGADOR al cargar la página, no la hora
-  // real del último dato -- el CSV publicado de Google Sheets tiene su
-  // propio caché en el servidor y puede tardar unos minutos en reflejar
-  // cambios recientes de la hoja, aunque la página se acabe de cargar. Por
-  // eso mostramos aparte "datos hasta" con la fecha real de la última fila,
-  // que es la que de verdad indica si lo que ves está al día o no.
-  const ultimaFila = filas.length > 0 ? filas[filas.length - 1] : null;
-  const fechaUltimoDato = ultimaFila ? parseFechaFlexible(ultimaFila.Fecha).toLocaleString('es-ES') : '—';
-  document.getElementById('updated-at').textContent =
-    'Página cargada: ' + new Date().toLocaleString('es-ES') +
-    ' · datos hasta: ' + fechaUltimoDato + ' · ' + filas.length + ' operaciones reales';
-}
-
-document.getElementById('updated-at').textContent =
-  'Última actualización: ' + new Date().toLocaleString('es-ES') + ' (datos de ejemplo)';
-
-Promise.all([cargarDatosReales(), cargarHistorialCapital(), cargarAportaciones()]).then(([filas, historial, aportaciones]) => {
-  if (filas && filas.length > 0) {
-    actualizarDashboardConDatosReales(filas, historial, aportaciones);
-  }
-});
+$('entrar').onclick = entrar;
+$('clave').addEventListener('keydown', e => { if (e.key === 'Enter') entrar(); });
+$('ver-ganado').onclick = () => { verMeses = 'ganado'; pintarMeses(); };
+$('ver-cambio').onclick = () => { verMeses = 'cambio'; pintarMeses(); };
+ponerTema(() => { if (T) pintar(); });
+let anchoAntes = innerWidth;
+addEventListener('resize', () => { if (T && innerWidth !== anchoAntes) { anchoAntes = innerWidth; pintarEscalera(); } });
+if (conAcceso()) abrir();
 </script>
 </body>
 </html>
