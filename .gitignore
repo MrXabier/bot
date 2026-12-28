@@ -1,0 +1,3 @@
+# Ruflo runtime state (command history, local databases)
+.claude-flow/
+.swarm/
