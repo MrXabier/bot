@@ -26,6 +26,7 @@ h1{font-size:24px;font-weight:500;line-height:1.25}
 .boton{font:500 14px/1 var(--sans);padding:12px 16px;border-radius:8px;border:1px solid var(--line);background:var(--panel);color:var(--ink);text-decoration:none;cursor:pointer}
 .boton,.seg button{transition:background-color .15s,border-color .15s,color .15s}
 .boton:hover,.seg button:hover{background:var(--panel2);color:var(--ink)}
+#reales .boton[aria-pressed="true"]{background:var(--panel2);border-color:var(--ink-dim)}
 .boton:active{transform:scale(.98)}
 .boton.fuerte,.boton.fuerte:hover{background:var(--ink);border-color:var(--ink);color:var(--bg)}
 .boton.fuerte:hover{opacity:.9}
@@ -117,8 +118,7 @@ summary{cursor:pointer;font-weight:500;margin-bottom:12px}
   .dato .nota{grid-column:1/-1}
   .caja{padding:16px}.tabla{margin:0 -16px;padding:0 16px}
   .lienzo{height:240px}
-  #t-final td,#c-final th{font-size:14px;padding-left:8px}
-  #t-final td:first-child{white-space:normal;padding-left:0}
+  #t-final td:first-child{white-space:normal}
   .extra{grid-template-columns:1fr auto}
   .extra input:first-child{grid-column:1/-1}
 }
@@ -288,6 +288,20 @@ function meses(aportaciones, historial, ventas, hoy = new Date()) {
   return r;
 }
 
+// Lo ganado en ventas al mes, sobre el valor medio de la cuenta (sin contar lo que sube o baja el BTC sin vender).
+function rentabilidadMensual(aportaciones, historial, ventas, hoy = new Date(), ultimosDias = null) {
+  if (!aportaciones.length) return null;
+  const desde = Math.max(+aportaciones[0].fecha, ultimosDias ? +hoy - ultimosDias * DIA_MS : 0), dias = (hoy - desde) / DIA_MS;
+  if (dias < 1) return null;
+  let suma = 0, n = 0;
+  for (let t = desde + DIA_MS / 2; t < +hoy; t += DIA_MS, n++) {
+    const h = capitalEn(historial, new Date(t));       // antes de la primera lectura, lo que se había metido
+    suma += h ? h.valor : aportaciones.filter(a => +a.fecha <= t).reduce((s, a) => s + a.importe, 0);
+  }
+  const ganado = ventas.filter(v => +v.fecha >= desde).reduce((s, v) => s + v.eur, 0);
+  return suma > 0 ? ganado / (suma / n) / (dias / 30.44) : null;
+}
+
 // ---------------------------------------------------------------- todo en BTC
 function btcSiTodoEnBTC(aportaciones, precio, hasta) {
   return aportaciones.filter(a => a.fecha <= hasta).reduce((s, a) => s + a.importe / precio(a.fecha), 0);
@@ -328,6 +342,15 @@ function fiscal(ops, cambio) {
   }));
 }
 
+// Trailing frente a venta fija: el trailing se activa en compra x 1,015, justo donde la venta fija habría vendido.
+const FIJA_NETA = 1.015 * 0.9995 / 1.0005 - 1;            // +1,5 % menos las dos comisiones = 1,40 %
+function trailingFrenteAFija(ventas) {
+  const v = ventas.filter(x => x.bot === 'lotes');
+  if (!v.length) return null;
+  const real = v.reduce((s, x) => s + x.eur, 0), fija = v.reduce((s, x) => s + x.coste * FIJA_NETA, 0);
+  return { eur: real - fija, parte: real / fija - 1, ventas: v.length };
+}
+
 // ---------------------------------------------------------------- estrategia de lotes
 function estrategia(estado, ventas, lotesAbiertos, aportaciones, btcUsdc, tasa, hoy = new Date()) {
   const b = estado.bot;
@@ -364,7 +387,7 @@ function estrategia(estado, ventas, lotesAbiertos, aportaciones, btcUsdc, tasa, 
   const conDias = propias.filter(v => v.dias !== null);
   const min = b.compras.length ? Math.min(...b.compras) : null, max = b.compras.length ? Math.max(...b.compras) : null;
   return {
-    lotes, trabajando, alCoste, parte: estado.valor ? Math.min(1, trabajando / estado.valor) : null, rent,
+    lotes, trailing: trailingFrenteAFija(ventas), trabajando, alCoste, parte: estado.valor ? Math.min(1, trabajando / estado.valor) : null, rent,
     nVentas: propias.length, pctMedio: propias.length ? propias.reduce((s, v) => s + v.pct, 0) / propias.length : null,
     diasMedio: conDias.length ? conDias.reduce((s, v) => s + v.dias, 0) / conDias.length : null,
     diasAbiertos: lotes.some(l => l.dias !== null) ? Math.max(...lotes.map(l => l.dias || 0)) : null,
@@ -497,7 +520,7 @@ function opcionesGrafica(formato, extra = {}) {
 const linea = (label, data, color, guiones) => ({ label, data, borderColor: color, backgroundColor: color, borderWidth: guiones ? 1.5 : 2,
   borderDash: guiones ? [6, 4] : [], pointRadius: 0, pointHoverRadius: 4, tension: 0, spanGaps: true });
 
-if (typeof module !== 'undefined') module.exports = { montar, escalera, simular, impuesto, num, eur, mas, pct, masPct, parseNum, parseFecha };
+if (typeof module !== 'undefined') module.exports = { montar, rentabilidadMensual, trailingFrenteAFija, escalera, simular, impuesto, num, eur, mas, pct, masPct, parseNum, parseFecha };
 </script>
 </head>
 <body>
@@ -727,6 +750,10 @@ function pintarEstrategia() {
   if (L.parte !== null) lect.push(`<b>De cada 100 €, trabajan ${num(L.parte * 100)}.</b> El resto está en ${cuantos(L.viejos, 'lote viejo', 'lotes viejos')}${L.viejos ? `, que empiezan a venderse a ${precio(L.primerViejo)} (BTC tiene que subir un ${pct(L.primerViejo / T.btcUsdc - 1, 0)})` : ''}.`);
   lect.push(L.compras ? `<b>Hay compras hasta ${precio(L.redMin)}.</b> Si BTC baja más de un ${pct(-L.red)}, el bot se queda sin comprar hasta que venda o metas dinero.`
     : '<b>No hay compras puestas.</b> El bot no comprará hasta que venda algo o metas dinero.');
+  const t = L.trailing;
+  if (t && t.ventas >= 30) lect.push(t.parte > 0.05 ? `<b>El trailing compensa.</b> Ganas un ${pct(t.parte, 0)} más por venta que con la venta fija.`
+    : t.parte >= -0.05 ? '<b>El trailing empata con la venta fija.</b> No hay motivo para quitarlo.'
+    : `<b>El trailing va por detrás.</b> Ganas un ${pct(-t.parte, 0)} menos por venta que con la venta fija. ${t.ventas < 100 ? 'Decide cuando llegues a 100 ventas.' : 'Ya hay ventas de sobra para decidir si lo quitas.'}`);
   if (L.atascados) lect.push(`<b>${cuantos(L.atascados, 'lote lleva', 'lotes llevan')} más de 30 días sin venderse.</b> Si el número crece, las compras se están quedando arriba.`);
   $('lecturas').innerHTML = lect.map(x => `<li>${x}</li>`).join('');
 
@@ -735,6 +762,7 @@ function pintarEstrategia() {
     ['Dinero trabajando', L.parte === null ? '—' : pct(L.parte, 0), `${eur(L.trabajando)} de ${eur(T.valor)}. Si baja mes a mes, se están atascando lotes.`],
     ['Rentabilidad de ese dinero', r ? masPct(r.pct, 2) : '—', r ? `${rDias === 1 ? 'Último día' : 'Últimos ' + rDias + ' días'}: ${mas(r.ganado, 2)} con ${eur(r.medio)} de media. Es la nota del bot, sin los lotes viejos.` : 'Aún no hay datos.'],
     ['Ganancia por venta', L.pctMedio === null ? '—' : masPct(L.pctMedio, 2), `Media de ${cuantos(L.nVentas, 'venta', 'ventas')}, sin comisiones. Debería quedarse cerca del 1 % o más.`],
+    ['Trailing o venta fija', L.trailing ? mas(L.trailing.eur, 2) : '—', L.trailing ? `${Math.abs(L.trailing.parte) < 0.005 ? 'Lo mismo' : `Un ${pct(Math.abs(L.trailing.parte), 0)} ${L.trailing.parte < 0 ? 'menos' : 'más'}`} por venta que vendiendo siempre al +1,5 %.${L.trailing.ventas < 30 ? ' Con menos de 30 ventas aún no dice nada.' : ''}` : 'Aún no hay ventas.'],
     ['Ventas al día', r ? num(r.ventas / Math.max(1, r.dias), 1) : '—', 'Si baja mucho, falta movimiento o las compras están demasiado separadas.'],
     ['Días de compra a venta', dias(L.diasMedio), `El lote abierto más antiguo lleva ${dias(L.diasAbiertos)} días. Cuanto menos, más vueltas da el dinero.`],
     ['Red de compras', L.red === null ? 'Sin red' : 'hasta ' + pct(L.red), `${cuantos(L.compras, 'compra puesta', 'compras puestas')} de ${eur(L.porCompra)}. Es la bajada de BTC que el bot aún puede aprovechar.`]

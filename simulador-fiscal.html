@@ -29,6 +29,7 @@ h1{font-size:24px;font-weight:500;line-height:1.25}
 .boton{font:500 14px/1 var(--sans);padding:12px 16px;border-radius:8px;border:1px solid var(--line);background:var(--panel);color:var(--ink);text-decoration:none;cursor:pointer}
 .boton,.seg button{transition:background-color .15s,border-color .15s,color .15s}
 .boton:hover,.seg button:hover{background:var(--panel2);color:var(--ink)}
+#reales .boton[aria-pressed="true"]{background:var(--panel2);border-color:var(--ink-dim)}
 .boton:active{transform:scale(.98)}
 .boton.fuerte,.boton.fuerte:hover{background:var(--ink);border-color:var(--ink);color:var(--bg)}
 .boton.fuerte:hover{opacity:.9}
@@ -120,8 +121,7 @@ summary{cursor:pointer;font-weight:500;margin-bottom:12px}
   .dato .nota{grid-column:1/-1}
   .caja{padding:16px}.tabla{margin:0 -16px;padding:0 16px}
   .lienzo{height:240px}
-  #t-final td,#c-final th{font-size:14px;padding-left:8px}
-  #t-final td:first-child{white-space:normal;padding-left:0}
+  #t-final td:first-child{white-space:normal}
   .extra{grid-template-columns:1fr auto}
   .extra input:first-child{grid-column:1/-1}
 }
@@ -291,6 +291,20 @@ function meses(aportaciones, historial, ventas, hoy = new Date()) {
   return r;
 }
 
+// Lo ganado en ventas al mes, sobre el valor medio de la cuenta (sin contar lo que sube o baja el BTC sin vender).
+function rentabilidadMensual(aportaciones, historial, ventas, hoy = new Date(), ultimosDias = null) {
+  if (!aportaciones.length) return null;
+  const desde = Math.max(+aportaciones[0].fecha, ultimosDias ? +hoy - ultimosDias * DIA_MS : 0), dias = (hoy - desde) / DIA_MS;
+  if (dias < 1) return null;
+  let suma = 0, n = 0;
+  for (let t = desde + DIA_MS / 2; t < +hoy; t += DIA_MS, n++) {
+    const h = capitalEn(historial, new Date(t));       // antes de la primera lectura, lo que se había metido
+    suma += h ? h.valor : aportaciones.filter(a => +a.fecha <= t).reduce((s, a) => s + a.importe, 0);
+  }
+  const ganado = ventas.filter(v => +v.fecha >= desde).reduce((s, v) => s + v.eur, 0);
+  return suma > 0 ? ganado / (suma / n) / (dias / 30.44) : null;
+}
+
 // ---------------------------------------------------------------- todo en BTC
 function btcSiTodoEnBTC(aportaciones, precio, hasta) {
   return aportaciones.filter(a => a.fecha <= hasta).reduce((s, a) => s + a.importe / precio(a.fecha), 0);
@@ -331,6 +345,15 @@ function fiscal(ops, cambio) {
   }));
 }
 
+// Trailing frente a venta fija: el trailing se activa en compra x 1,015, justo donde la venta fija habría vendido.
+const FIJA_NETA = 1.015 * 0.9995 / 1.0005 - 1;            // +1,5 % menos las dos comisiones = 1,40 %
+function trailingFrenteAFija(ventas) {
+  const v = ventas.filter(x => x.bot === 'lotes');
+  if (!v.length) return null;
+  const real = v.reduce((s, x) => s + x.eur, 0), fija = v.reduce((s, x) => s + x.coste * FIJA_NETA, 0);
+  return { eur: real - fija, parte: real / fija - 1, ventas: v.length };
+}
+
 // ---------------------------------------------------------------- estrategia de lotes
 function estrategia(estado, ventas, lotesAbiertos, aportaciones, btcUsdc, tasa, hoy = new Date()) {
   const b = estado.bot;
@@ -367,7 +390,7 @@ function estrategia(estado, ventas, lotesAbiertos, aportaciones, btcUsdc, tasa, 
   const conDias = propias.filter(v => v.dias !== null);
   const min = b.compras.length ? Math.min(...b.compras) : null, max = b.compras.length ? Math.max(...b.compras) : null;
   return {
-    lotes, trabajando, alCoste, parte: estado.valor ? Math.min(1, trabajando / estado.valor) : null, rent,
+    lotes, trailing: trailingFrenteAFija(ventas), trabajando, alCoste, parte: estado.valor ? Math.min(1, trabajando / estado.valor) : null, rent,
     nVentas: propias.length, pctMedio: propias.length ? propias.reduce((s, v) => s + v.pct, 0) / propias.length : null,
     diasMedio: conDias.length ? conDias.reduce((s, v) => s + v.dias, 0) / conDias.length : null,
     diasAbiertos: lotes.some(l => l.dias !== null) ? Math.max(...lotes.map(l => l.dias || 0)) : null,
@@ -500,7 +523,7 @@ function opcionesGrafica(formato, extra = {}) {
 const linea = (label, data, color, guiones) => ({ label, data, borderColor: color, backgroundColor: color, borderWidth: guiones ? 1.5 : 2,
   borderDash: guiones ? [6, 4] : [], pointRadius: 0, pointHoverRadius: 4, tension: 0, spanGaps: true });
 
-if (typeof module !== 'undefined') module.exports = { montar, escalera, simular, impuesto, num, eur, mas, pct, masPct, parseNum, parseFecha };
+if (typeof module !== 'undefined') module.exports = { montar, rentabilidadMensual, trailingFrenteAFija, escalera, simular, impuesto, num, eur, mas, pct, masPct, parseNum, parseFecha };
 </script>
 </head>
 <body>
@@ -517,35 +540,38 @@ if (typeof module !== 'undefined') module.exports = { montar, escalera, simular,
   </header>
 
   <section>
-    <p class="guia">Tres caminos a la vez, porque nadie sabe cuánto ganará el bot. Son cuentas con los porcentajes que tú pongas, no previsiones.</p>
-    <div class="caja">
-      <h2 id="tit-final"></h2>
-      <div class="leyenda" id="leyenda"></div>
-      <div class="lienzo" style="height:320px"><canvas id="g-sim" role="img" aria-label="Capital de cada escenario mes a mes; los números están en la tabla"></canvas></div>
-    </div>
-    <div class="caja">
-      <div class="tabla"><table><thead id="c-final"></thead><tbody id="t-final"></tbody></table></div>
-      <p class="guia" style="margin-top:16px" id="nota-final"></p>
-    </div>
-  </section>
-
-  <section>
     <h2>Tus números</h2>
     <p class="guia">Cambia lo que quieras: se recalcula solo y se queda guardado en este navegador.</p>
     <div class="caja">
       <div class="campos">
-        <div class="campo"><label for="capital">Dinero de partida (€)</label><input type="number" id="capital" step="1" min="0"><small id="n-capital">El valor de tu cuenta ahora</small></div>
+        <div class="campo"><label for="rent">Ganas al mes (%)</label><input type="number" id="rent" step="0.1"><small id="n-rent">Cargando tu media…</small></div>
         <div class="campo"><label for="aportacion">Metes cada mes (€)</label><input type="number" id="aportacion" step="10" min="0"></div>
+        <div class="campo"><label for="capital">Dinero de partida (€)</label><input type="number" id="capital" step="1" min="0"><small>El valor de tu cuenta ahora</small></div>
         <div class="campo"><label for="meses">Meses</label><input type="number" id="meses" step="1" min="1" max="600"></div>
       </div>
-      <h3 style="margin-top:24px">Rentabilidad al mes, sobre todo tu dinero</h3>
-      <p class="guia" id="referencia"></p>
-      <div class="campos">
-        <div class="campo"><label for="r1">Bajo (%)</label><input type="number" id="r1" step="0.1"></div>
-        <div class="campo"><label for="r2">Medio (%)</label><input type="number" id="r2" step="0.1"></div>
-        <div class="campo"><label for="r3">Alto (%)</label><input type="number" id="r3" step="0.1"></div>
-      </div>
-      <h3 style="margin-top:24px">Ingresos sueltos</h3>
+      <h3 style="margin-top:24px">Usar lo que estás sacando</h3>
+      <div class="botones" id="reales" style="margin:8px 0 12px"></div>
+      <p class="guia">Es lo ganado en ventas cada mes sobre todo tu dinero, no el % de cada venta. No cuenta lo que ha bajado el BTC sin vender.</p>
+    </div>
+  </section>
+
+  <section>
+    <h2 id="tit-final"></h2>
+    <p class="guia" id="frase"></p>
+    <div class="caja">
+      <div class="leyenda" id="leyenda"></div>
+      <div class="lienzo" style="height:320px"><canvas id="g-sim" role="img" aria-label="Tu dinero mes a mes; los números están en la tabla por años"></canvas></div>
+    </div>
+    <div class="caja">
+      <table><tbody id="t-final"></tbody></table>
+      <p class="guia" style="margin-top:16px">«Te queda limpio» ya resta los impuestos del último año, que se pagarían al siguiente. Es una cuenta con el mismo % todos los meses, no una previsión.</p>
+    </div>
+  </section>
+
+  <section>
+    <h2>Más opciones</h2>
+    <div class="caja">
+      <h3>Ingresos sueltos</h3>
       <p class="guia">Por ejemplo, una paga extra.</p>
       <div id="extras"></div>
       <button class="boton" id="mas-extra">Añadir un ingreso</button>
@@ -573,7 +599,7 @@ if (typeof module !== 'undefined') module.exports = { montar, escalera, simular,
   </section>
 
   <section>
-    <div class="cabeza"><h2>Año a año</h2><div class="seg" id="elige" role="group" aria-label="Escenario"></div></div>
+    <h2>Año a año</h2>
     <div class="caja"><div class="tabla"><table>
       <thead><tr><th>Año</th><th>Metes</th><th>Ganas</th><th>Caída</th><th>Impuestos pagados</th><th>Sacas</th><th>Tienes al final</th></tr></thead>
       <tbody id="t-anios"></tbody></table></div></div>
@@ -583,11 +609,11 @@ if (typeof module !== 'undefined') module.exports = { montar, escalera, simular,
 
 <script>
 'use strict';
-const NOMBRES = ['Bajo', 'Medio', 'Alto'], COLORES = ['--s1', '--s2', '--s3'], GUARDADO = 'simulador-v2';
+const GUARDADO = 'simulador-v3';
 const hoy = new Date(), sig = new Date(hoy.getFullYear(), hoy.getMonth() + 1, 1);
-const PARTIDA = { capital: '', aportacion: 250, meses: 120, r1: 0, r2: 0.5, r3: 1, caida: 0, 'mes-caida': claveMes(new Date(hoy.getFullYear() + 2, hoy.getMonth(), 1)),
+const PARTIDA = { capital: '', rent: '', aportacion: 250, meses: 120, caida: 0, 'mes-caida': claveMes(new Date(hoy.getFullYear() + 2, hoy.getMonth(), 1)),
   'ret-parte': 0, 'ret-min': 2500, 'ret-max': 5000, 'mes-pago': 6, inflacion: 2 };
-let elegido = 1, grafica = null, capitalReal = null, tocado = false, R = [];
+let grafica = null, capitalReal = null, tocado = false, reales = [], usa = 'inicio';     // usa: qué media se sigue, o '' si el % es tuyo
 
 $('mes-pago').innerHTML = [...Array(12)].map((_, i) => `<option value="${i + 1}">${new Date(2026, i, 1).toLocaleDateString('es-ES', { month: 'long' })}</option>`).join('');
 
@@ -609,10 +635,20 @@ function poner(d) {
   (d.extras || []).forEach(x => ponerExtra(x[0], x[1]));
   tocado = d.capital !== '' && d.capital !== undefined;
   if (!tocado && capitalReal) $('capital').value = Math.round(capitalReal);
+  usa = d.usa ?? 'inicio';
+  seguirMedia();
+}
+function seguirMedia() {
+  const m = reales.find(x => x.id === usa);
+  if (m) $('rent').value = (m.valor * 100).toFixed(2);
+  $('reales').innerHTML = reales.map(x => `<button class="boton" aria-pressed="${x.id === usa}" data-id="${x.id}">${x.nombre}: ${pct(x.valor, 2)}</button>`).join('');
+  $('reales').querySelectorAll('button').forEach(b => { b.onclick = () => { usa = b.dataset.id; seguirMedia(); recalcular(true); }; });
+  $('n-rent').textContent = m ? `${m.nombre}. Puedes escribir otro.` : reales.length ? 'Puesto por ti' : 'Escribe el que quieras';
 }
 function guardar() {
   const d = { extras: [...document.querySelectorAll('.extra')].map(e => [...e.querySelectorAll('input')].map(i => i.value)) };
   Object.keys(PARTIDA).forEach(k => { d[k] = $(k).value; });
+  d.usa = usa;
   if (!tocado) d.capital = '';                      // si no lo cambias, usa siempre el valor real de la cuenta
   localStorage.setItem(GUARDADO, JSON.stringify(d));
 }
@@ -623,35 +659,28 @@ function recalcular(conGuardar) {
   const base = { capital: v('capital'), aportacion: v('aportacion'), meses, inicio: { anio: sig.getFullYear(), mes: sig.getMonth() + 1 }, mesPago: v('mes-pago'),
     extras: [...document.querySelectorAll('.extra')].map(e => { const [m, i] = e.querySelectorAll('input'); return { ...mesDe(m.value), importe: parseFloat(i.value) || 0 }; }),
     retirada: { parte: v('ret-parte') / 100, minimo: v('ret-min'), maximo: v('ret-max') }, caida: caida ? { ...mesDe($('mes-caida').value), parte: caida } : null };
-  R = ['r1', 'r2', 'r3'].map(k => ({ tasa: v(k) / 100, ...simular({ ...base, rentabilidad: v(k) / 100 }) }));
-  pintar(meses);
+  pintar(simular({ ...base, rentabilidad: v('rent') / 100 }), meses);
 }
 
-function pintar(meses) {
-  const fin = R[0].filas[R[0].filas.length - 1].fecha, infl = Math.pow(1 + v('inflacion') / 100, meses / 12);
-  $('tit-final').textContent = `En ${cuantos(meses, 'mes', 'meses')}: ${fin.toLocaleDateString('es-ES', { month: 'long', year: 'numeric' })}`;
-  $('leyenda').innerHTML = R.map((r, i) => `<span><i style="color:var(${COLORES[i]})"></i>${NOMBRES[i]}, ${pct(r.tasa, 2).replace(/,?0+ %/, ' %')} al mes</span>`).join('')
-    + '<span><i class="guion" style="color:var(--ink-dim)"></i>Partida más ingresos</span>';
-  let s = R[0].metido - R[0].filas.reduce((a, f) => a + f.aportacion, 0);
-  const metido = R[0].filas.map(f => s += f.aportacion);
+function pintar(r, meses) {
+  const fin = r.filas[r.filas.length - 1].fecha, hoyValdria = r.limpio / Math.pow(1 + v('inflacion') / 100, meses / 12);
+  $('tit-final').textContent = `En ${cuantos(meses, 'mes', 'meses')} te quedarían ${eur(r.limpio)}`;
+  $('frase').textContent = `En ${fin.toLocaleDateString('es-ES', { month: 'long', year: 'numeric' })}, ganando un ${pct(v('rent') / 100, 2)} al mes y con los impuestos pagados.`;
+  $('leyenda').innerHTML = '<span><i style="color:var(--s1)"></i>Tu dinero</span><span><i class="guion" style="color:var(--ink-dim)"></i>Partida más ingresos</span>';
+  let s = r.metido - r.filas.reduce((a, f) => a + f.aportacion, 0);
+  const metido = r.filas.map(f => s += f.aportacion);
   if (grafica) grafica.destroy();
-  const op = opcionesGrafica(eur);
-  grafica = new Chart($('g-sim'), { type: 'line', data: { labels: R[0].filas.map(f => f.fecha.toLocaleDateString('es-ES', { month: 'short', year: 'numeric' })),
-    datasets: [...R.map((r, i) => linea(NOMBRES[i], r.filas.map(f => f.fin), css(COLORES[i]))), linea('Partida más ingresos', metido, css('--ink-dim'), true)] }, options: op });
+  grafica = new Chart($('g-sim'), { type: 'line', data: { labels: r.filas.map(f => f.fecha.toLocaleDateString('es-ES', { month: 'short', year: 'numeric' })),
+    datasets: [linea('Tu dinero', r.filas.map(f => f.fin), css('--s1')), linea('Partida más ingresos', metido, css('--ink-dim'), true)] }, options: opcionesGrafica(eur) });
 
-  $('c-final').innerHTML = '<tr><th></th>' + NOMBRES.map(n => `<th>${n}</th>`).join('') + '</tr>';
-  const f = (t, g, c) => `<tr class="${c || ''}"><td>${t}</td>${R.map(r => `<td>${g(r)}</td>`).join('')}</tr>`, menos = x => x ? mas(-x) : '0 €';
-  $('t-final').innerHTML = f('Partida más ingresos', r => eur(r.metido)) + f('Has ganado', r => mas(r.ganado))
-    + (R.some(r => r.caida) ? f('Caída de BTC', r => menos(r.caida)) : '')
-    + f('Impuestos', r => menos(r.impuestos)) + (R.some(r => r.retirado) ? f('Has sacado', r => menos(r.retirado)) : '')
-    + f('Te queda limpio', r => eur(r.limpio), 'total') + f('En euros de hoy', r => eur(r.limpio / infl))
-    + (v('ret-parte') ? f('Empiezas a sacar', r => r.primeraRetirada ? r.primeraRetirada.fecha.toLocaleDateString('es-ES', { month: 'short', year: 'numeric' }) : 'No llega') : '');
-  $('nota-final').textContent = '«Te queda limpio» ya resta los impuestos del último año, que se pagarían al siguiente. «En euros de hoy» descuenta la subida de precios.';
+  const f = (n, x, c) => `<tr class="${c || ''}"><td>${n}</td><td>${x}</td></tr>`, menos = x => x ? mas(-x) : '0 €';
+  $('t-final').innerHTML = f('Partida más ingresos', eur(r.metido)) + f('Ganado', mas(r.ganado)) + (r.caida ? f('Caída de BTC', menos(r.caida)) : '')
+    + f('Impuestos', menos(r.impuestos)) + (r.retirado ? f('Has sacado', menos(r.retirado)) : '') + f('Te queda limpio', eur(r.limpio), 'total')
+    + f('En euros de hoy, con la subida de precios', eur(hoyValdria))
+    + (v('ret-parte') ? f('Empiezas a sacar', r.primeraRetirada ? r.primeraRetirada.fecha.toLocaleDateString('es-ES', { month: 'short', year: 'numeric' }) : 'No llega') : '');
 
-  $('elige').innerHTML = NOMBRES.map((n, i) => `<button aria-pressed="${i === elegido}" data-i="${i}">${n}</button>`).join('');
-  $('elige').querySelectorAll('button').forEach(b => { b.onclick = () => { elegido = +b.dataset.i; pintar(meses); $('elige').children[elegido].focus(); }; });
   const anios = {};
-  R[elegido].filas.forEach(x => { const a = anios[x.anio] || (anios[x.anio] = { aportacion: 0, beneficio: 0, caida: 0, pagado: 0, retirada: 0 });
+  r.filas.forEach(x => { const a = anios[x.anio] || (anios[x.anio] = { aportacion: 0, beneficio: 0, caida: 0, pagado: 0, retirada: 0 });
     Object.keys(a).forEach(k => { if (k !== 'fin') a[k] += x[k]; }); a.fin = x.fin; });
   $('t-anios').innerHTML = Object.entries(anios).map(([a, x]) => `<tr><td>${a}</td><td>${eur(x.aportacion)}</td><td>${mas(x.beneficio)}</td><td>${menos(x.caida)}</td><td>${menos(x.pagado)}</td><td>${menos(x.retirada)}</td><td><b>${eur(x.fin)}</b></td></tr>`).join('');
 }
@@ -659,7 +688,8 @@ function pintar(meses) {
 let guardado = {};
 try { guardado = JSON.parse(localStorage.getItem(GUARDADO)) || {}; } catch (e) { /* sin datos guardados */ }
 poner({ ...PARTIDA, ...guardado });
-document.querySelector('.wrap').addEventListener('input', e => { if (e.target.id === 'capital') tocado = $('capital').value !== ''; recalcular(true); });
+document.querySelector('.wrap').addEventListener('input', e => { if (e.target.id === 'capital') tocado = $('capital').value !== '';
+  if (e.target.id === 'rent') { usa = ''; seguirMedia(); } recalcular(true); });
 $('mas-extra').onclick = () => { ponerExtra(); recalcular(true); };
 $('borrar').onclick = () => { localStorage.removeItem(GUARDADO); poner({ ...PARTIDA }); recalcular(false); };
 ponerTema(() => recalcular(false));
@@ -670,10 +700,11 @@ cargarTodo().then(T => {
   capitalReal = T.valor;
   if (!tocado) $('capital').value = Math.round(T.valor);
   $('estado').textContent = `Tu cuenta vale ahora ${eur(T.valor)} y has metido ${eur(T.invertido)}`;
-  const ult = T.meses.filter(m => m.valor).slice(-4).map(m => `${m.fecha.toLocaleDateString('es-ES', { month: 'long' })}${m.enCurso ? ' (en curso)' : ''} ${masPct(m.ganado / m.valor, 2)}`);
-  $('referencia').textContent = `Para situarte, lo que ganaste en ventas sobre todo tu dinero: ${ult.join(', ')}. No cuenta lo que baja el BTC sin vender.`;
+  const media = d => rentabilidadMensual(T.aportaciones, T.historial, T.ventas, new Date(), d);
+  reales = [{ id: 'inicio', nombre: 'Media desde agosto', valor: media() }, { id: 'mes', nombre: 'Últimos 30 días', valor: media(30) }].filter(x => x.valor !== null);
+  seguirMedia();
   recalcular(false);
-}).catch(e => { console.error(e); $('estado').textContent = 'No he podido leer tu cuenta: pon tú el dinero de partida.'; });
+}).catch(e => { console.error(e); $('estado').textContent = 'No he podido leer tu cuenta: pon tú el dinero de partida y el %.'; $('n-rent').textContent = 'Escribe el que quieras'; });
 </script>
 </body>
 </html>
