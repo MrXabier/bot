@@ -74,6 +74,15 @@ h3{font-size:16px;font-weight:500;margin-bottom:4px}
 .kpi.fila{grid-column:1/-1;display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 16px;padding:12px 16px}
 .kpi.fila .label,.kpi.fila .sub{margin:0}
 .kpi.fila .value{font-size:16px}
+.menu{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:32px;scroll-margin-top:12px}
+.menu button{display:flex;flex-direction:column;gap:4px;min-width:0;padding:12px 16px;text-align:left;font:14px/1.35 var(--sans);color:var(--ink-dim);background:var(--panel);border:1px solid var(--line);border-radius:8px;cursor:pointer;transition:background-color .15s,border-color .15s}
+.menu button:hover{background:var(--panel2)}
+.menu button[aria-expanded="true"]{background:var(--panel2);border-color:var(--ink)}
+.menu b{font-size:16px;font-weight:500;color:var(--ink)}
+.menu span{font-variant-numeric:tabular-nums}
+.menu i{font-style:normal;white-space:nowrap;margin-right:8px}
+.menu i::before{content:"";display:inline-block;width:12px;height:4px;border-radius:2px;vertical-align:middle;margin-right:6px;background:var(--s1)}
+.menu i.c::before{background:var(--s2)}
 .escalera{position:relative;height:380px}
 .escalera svg{display:block;cursor:pointer}
 .escalera path{fill:none}
@@ -122,6 +131,9 @@ summary{cursor:pointer;font-weight:500;margin-bottom:12px}
 @media (max-width:1080px){.kpis{grid-template-columns:repeat(2,1fr)}}
 @media (max-width:760px){
   .kpi.ancha{grid-column:1/-1}
+  .menu{grid-template-columns:repeat(2,1fr)}
+  .menu button{padding:12px}
+  .menu b{font-size:15px}
   .kpi .de{display:block}
   body{padding:20px 16px 48px}
   .datos{padding:4px 16px}

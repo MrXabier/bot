@@ -71,6 +71,15 @@ h3{font-size:16px;font-weight:500;margin-bottom:4px}
 .kpi.fila{grid-column:1/-1;display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 16px;padding:12px 16px}
 .kpi.fila .label,.kpi.fila .sub{margin:0}
 .kpi.fila .value{font-size:16px}
+.menu{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:32px;scroll-margin-top:12px}
+.menu button{display:flex;flex-direction:column;gap:4px;min-width:0;padding:12px 16px;text-align:left;font:14px/1.35 var(--sans);color:var(--ink-dim);background:var(--panel);border:1px solid var(--line);border-radius:8px;cursor:pointer;transition:background-color .15s,border-color .15s}
+.menu button:hover{background:var(--panel2)}
+.menu button[aria-expanded="true"]{background:var(--panel2);border-color:var(--ink)}
+.menu b{font-size:16px;font-weight:500;color:var(--ink)}
+.menu span{font-variant-numeric:tabular-nums}
+.menu i{font-style:normal;white-space:nowrap;margin-right:8px}
+.menu i::before{content:"";display:inline-block;width:12px;height:4px;border-radius:2px;vertical-align:middle;margin-right:6px;background:var(--s1)}
+.menu i.c::before{background:var(--s2)}
 .escalera{position:relative;height:380px}
 .escalera svg{display:block;cursor:pointer}
 .escalera path{fill:none}
@@ -119,6 +128,9 @@ summary{cursor:pointer;font-weight:500;margin-bottom:12px}
 @media (max-width:1080px){.kpis{grid-template-columns:repeat(2,1fr)}}
 @media (max-width:760px){
   .kpi.ancha{grid-column:1/-1}
+  .menu{grid-template-columns:repeat(2,1fr)}
+  .menu button{padding:12px}
+  .menu b{font-size:15px}
   .kpi .de{display:block}
   body{padding:20px 16px 48px}
   .datos{padding:4px 16px}
@@ -560,8 +572,29 @@ if (typeof module !== 'undefined') module.exports = { montar, meses, rentabilida
   <div class="caja fallo" id="fallo" hidden></div>
   <main id="contenido" hidden>
     <div class="kpis" id="kpis"></div>
+    <nav class="menu" id="menu" aria-label="Secciones"></nav>
 
-    <section>
+
+    <section id="s-escalera" hidden>
+      <h2>La escalera ahora</h2>
+      <p class="guia" id="guia-escalera"></p>
+      <div class="caja">
+        <p class="tenue" id="viejos"></p>
+        <div class="escalera" id="escalera"></div>
+        <p class="detalle" id="detalle" aria-live="polite"></p>
+      </div>
+    </section>
+
+    <section id="s-dinero" hidden>
+      <h2>Cómo ha ido tu dinero</h2>
+      <div class="caja">
+        <p class="guia" id="guia-evolucion"></p>
+        <div class="leyenda" id="ley-evolucion"></div>
+        <div class="lienzo"><canvas id="g-evolucion" role="img" aria-label="Valor de la cuenta, dinero invertido y valor si todo estuviera en BTC, día a día"></canvas></div>
+      </div>
+    </section>
+
+    <section id="s-meses" hidden>
       <h2>Beneficio por mes</h2>
       <p class="guia">Meses naturales, del día 1 al último. Agosto empieza el día 5.</p>
       <div class="caja">
@@ -580,33 +613,14 @@ if (typeof module !== 'undefined') module.exports = { montar, meses, rentabilida
       </div>
     </section>
 
-    <section>
-      <h2>Cómo ha ido tu dinero</h2>
-      <div class="caja">
-        <p class="guia" id="guia-evolucion"></p>
-        <div class="leyenda" id="ley-evolucion"></div>
-        <div class="lienzo"><canvas id="g-evolucion" role="img" aria-label="Valor de la cuenta, dinero invertido y valor si todo estuviera en BTC, día a día"></canvas></div>
-      </div>
-    </section>
-
-    <section id="s-escalera">
-      <h2>La escalera ahora</h2>
-      <p class="guia" id="guia-escalera"></p>
-      <div class="caja">
-        <p class="tenue" id="viejos"></p>
-        <div class="escalera" id="escalera"></div>
-        <p class="detalle" id="detalle" aria-live="polite"></p>
-      </div>
-    </section>
-
-    <section id="s-estrategia">
+    <section id="s-estrategia" hidden>
       <h2>¿Funciona la estrategia?</h2>
       <p class="guia">Solo el bot de lotes, desde el 26 de diciembre de 2026.</p>
       <div class="caja"><h3>Qué dicen los datos ahora</h3><ul class="lista" id="lecturas"></ul></div>
       <div class="datos" id="datos"></div>
     </section>
 
-    <section id="s-lotes">
+    <section id="s-lotes" hidden>
       <h2>Lotes</h2>
       <div class="caja">
         <h3>Por vender</h3>
@@ -623,7 +637,7 @@ if (typeof module !== 'undefined') module.exports = { montar, meses, rentabilida
       </div>
     </section>
 
-    <section>
+    <section id="s-pagar" hidden>
       <h2>Lo que se ha de pagar</h2>
       <p class="guia">Hacienda no mira tus lotes: cuenta que vendes primero el BTC más antiguo. Por eso esta ganancia no coincide con la del bot.</p>
       <div class="caja">
@@ -641,7 +655,7 @@ if (typeof module !== 'undefined') module.exports = { montar, meses, rentabilida
 'use strict';
 const HUELLA = 'f5bbdb7a2154491e416335295ba86604df38b9dc2aa67d5c1daf24ab85d83cf8';
 const graficas = {};
-let T = null, verMeses = 'cambio';
+let T = null, verMeses = 'cambio', abierta = null;
 
 async function entrar() {
   const b = await crypto.subtle.digest('SHA-256', new TextEncoder().encode($('clave').value));
@@ -672,7 +686,36 @@ async function cargar() {
 }
 
 function pintar() {
-  pintarEstado(); pintarResumen(); pintarEscalera(); pintarEvolucion(); pintarMeses(); pintarEstrategia(); pintarLotes(); pintarHacienda();
+  pintarEstado(); pintarResumen(); pintarMenu(); pintarSeccion();
+}
+
+// Botones de debajo del resumen: cada uno abre su sección y cierra la que hubiera
+const SECCIONES = { 's-escalera': pintarEscalera, 's-dinero': pintarEvolucion, 's-meses': pintarMeses,
+  's-estrategia': pintarEstrategia, 's-lotes': pintarLotes, 's-pagar': pintarHacienda };
+
+function pintarMenu() {
+  const L = T.lotes, mes = T.meses[T.meses.length - 1], f = T.fiscal[T.fiscal.length - 1];
+  const ultima = T.ventas.filter(v => v.bot !== 'antiguo').pop();
+  const boton = (id, nombre, nota) => `<button data-abre="${id}" aria-controls="${id}" aria-expanded="${id === abierta}"><b>${nombre}</b><span>${nota}</span></button>`;
+  $('menu').innerHTML = (L ? boton('s-escalera', 'La escalera ahora', `<i class="v">${num(L.lotes.length)} para vender</i> <i class="c">${num(T.estado.bot.compras.length)} para comprar</i>`) : '')
+    + boton('s-dinero', 'Cómo ha ido tu dinero', `${mas(T.valor - T.todoBTC, 0)} frente a todo en BTC`)
+    + boton('s-meses', 'Beneficio por mes', mes ? `${nombreMes(mes.fecha).split(' ')[0]}: ${mas(mes.cambio, 0)}` : '')
+    + (L ? boton('s-estrategia', '¿Funciona la estrategia?', L.pctMedio === null ? 'aún sin ventas' : `${masPct(L.pctMedio, 2)} por venta`)
+      + boton('s-lotes', 'Lotes', ultima ? `última venta: ${fechaCorta(ultima.fecha)}` : 'aún sin ventas') : '')
+    + boton('s-pagar', 'Lo que se ha de pagar', f ? `${eur(f.pagar, 2)} en ${f.anio}` : '');
+  document.querySelectorAll('[data-abre]').forEach(b => { b.onclick = () => abrirSeccion(b.dataset.abre); });
+}
+
+function abrirSeccion(id) {
+  abierta = abierta === id ? null : id;
+  document.querySelectorAll('[data-abre]').forEach(b => b.setAttribute('aria-expanded', b.dataset.abre === abierta));
+  pintarSeccion();
+  if (abierta) $('menu').scrollIntoView({ block: 'start', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+}
+
+function pintarSeccion() {
+  Object.keys(SECCIONES).forEach(id => { $(id).hidden = id !== abierta; });
+  if (abierta) SECCIONES[abierta]();          // se dibuja ya visible, para que mida bien el ancho
 }
 
 function pintarEstado() {
@@ -700,7 +743,6 @@ function pintarResumen() {
 
 function pintarEscalera() {
   const L = T.lotes, caja = $('escalera');
-  $('s-escalera').hidden = !L;
   if (!L) return;
   const compras = T.estado.bot.compras, p = T.btcUsdc, E = escalera(L, compras, p), falta = v => masPct(v / p - 1);
   $('guia-escalera').textContent = `Arriba, ${cuantos(L.lotes.length, 'lote que espera', 'lotes que esperan')} venderse. Abajo, ${cuantos(compras.length, 'compra puesta', 'compras puestas')}. Precios en USDC, a escala.`;
@@ -763,7 +805,7 @@ function pintarMeses() {
 
 function pintarEstrategia() {
   const L = T.lotes;
-  if (!L) { $('s-estrategia').hidden = true; return; }
+  if (!L) return;
   const r = L.rent, dif = T.valor - T.todoBTC, precio = v => num(v) + ' USDC';
   const lect = [];
   lect.push(L.nVentas < 30 ? `<b>Aún es pronto para tocar nada.</b> El bot lleva ${cuantos(L.nVentas, 'venta', 'ventas')}. Espera a unas 30 y cambia una sola cosa cada vez.`
@@ -790,7 +832,7 @@ function pintarEstrategia() {
 
 function pintarLotes() {
   const L = T.lotes;
-  if (!L) { $('s-lotes').hidden = true; return; }
+  if (!L) return;
   $('guia-lotes').textContent = 'Precios en USDC. Al llegar a «vende desde», el bot acompaña la subida y vende cuando el precio se da la vuelta.'
     + (L.viejos ? ` Aparte quedan ${cuantos(L.viejos, 'lote viejo', 'lotes viejos')}, desde ${num(L.primerViejo)}.` : '');
   $('t-lotes').innerHTML = L.lotes.map(l => fila([l.id, num(l.compra), num(l.venta),
