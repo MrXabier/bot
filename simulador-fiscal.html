@@ -63,7 +63,12 @@ h3{font-size:16px;font-weight:500;margin-bottom:4px}
 .dato .nombre{font-size:16px;color:var(--ink)}
 .dato .valor{font-size:24px;font-weight:500;line-height:1.2;text-align:right;white-space:nowrap}
 .dato .nota{margin-top:0}
-.dato .pct{display:block;font-size:16px;color:var(--ink-dim);margin-top:4px}
+.tarjetas{display:grid;grid-template-columns:repeat(3,1fr);gap:16px}
+.tarjeta{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:20px}
+.tarjeta .nombre{font-size:16px}
+.tarjeta .valor{font-size:32px;font-weight:500;line-height:1.3;font-variant-numeric:tabular-nums;white-space:nowrap}
+.tarjeta .pct{font-size:18px;font-variant-numeric:tabular-nums}
+.tarjeta .nota{font-size:14px;color:var(--ink-dim);margin-top:8px}
 .escalera{position:relative;height:380px}
 .escalera svg{display:block;cursor:pointer}
 .escalera path{fill:none}
@@ -111,6 +116,10 @@ summary{cursor:pointer;font-weight:500;margin-bottom:12px}
 [hidden]{display:none!important}
 @media (max-width:760px){
   body{padding:20px 16px 48px}
+  .tarjetas{grid-template-columns:1fr 1fr;gap:12px}
+  .tarjeta{padding:16px}
+  .tarjeta:last-child{grid-column:1/-1}
+  .tarjeta .valor{font-size:26px}
   .suma{grid-template-columns:1fr}
   .suma>div{padding:16px;display:grid;grid-template-columns:1fr auto;align-items:baseline;gap:0 12px;border-top:1px solid var(--line)}
   .suma>div:first-child{border-top:0}
@@ -390,10 +399,11 @@ function estrategia(estado, ventas, lotesAbiertos, aportaciones, btcUsdc, tasa, 
   };
   const rent = rentDesde(+hoy - 30 * DIA_MS), rentTotal = rentDesde(0);
   const rentHoy = rentDesde(+new Date(hoy.getFullYear(), hoy.getMonth(), hoy.getDate()));
+  const rentMes = rentDesde(+new Date(hoy.getFullYear(), hoy.getMonth(), 1));      // vuelve a cero cada día 1
   const conDias = propias.filter(v => v.dias !== null);
   const min = b.compras.length ? Math.min(...b.compras) : null, max = b.compras.length ? Math.max(...b.compras) : null;
   return {
-    lotes, trailing: trailingFrenteAFija(ventas), trabajando, alCoste, parte: estado.valor ? Math.min(1, trabajando / estado.valor) : null, rent, rentTotal, rentHoy,
+    lotes, trailing: trailingFrenteAFija(ventas), trabajando, alCoste, parte: estado.valor ? Math.min(1, trabajando / estado.valor) : null, rent, rentTotal, rentHoy, rentMes,
     nVentas: propias.length, pctMedio: propias.length ? propias.reduce((s, v) => s + v.pct, 0) / propias.length : null,
     diasMedio: conDias.length ? conDias.reduce((s, v) => s + v.dias, 0) / conDias.length : null,
     diasAbiertos: lotes.some(l => l.dias !== null) ? Math.max(...lotes.map(l => l.dias || 0)) : null,

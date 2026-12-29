@@ -60,7 +60,12 @@ h3{font-size:16px;font-weight:500;margin-bottom:4px}
 .dato .nombre{font-size:16px;color:var(--ink)}
 .dato .valor{font-size:24px;font-weight:500;line-height:1.2;text-align:right;white-space:nowrap}
 .dato .nota{margin-top:0}
-.dato .pct{display:block;font-size:16px;color:var(--ink-dim);margin-top:4px}
+.tarjetas{display:grid;grid-template-columns:repeat(3,1fr);gap:16px}
+.tarjeta{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:20px}
+.tarjeta .nombre{font-size:16px}
+.tarjeta .valor{font-size:32px;font-weight:500;line-height:1.3;font-variant-numeric:tabular-nums;white-space:nowrap}
+.tarjeta .pct{font-size:18px;font-variant-numeric:tabular-nums}
+.tarjeta .nota{font-size:14px;color:var(--ink-dim);margin-top:8px}
 .escalera{position:relative;height:380px}
 .escalera svg{display:block;cursor:pointer}
 .escalera path{fill:none}
@@ -108,6 +113,10 @@ summary{cursor:pointer;font-weight:500;margin-bottom:12px}
 [hidden]{display:none!important}
 @media (max-width:760px){
   body{padding:20px 16px 48px}
+  .tarjetas{grid-template-columns:1fr 1fr;gap:12px}
+  .tarjeta{padding:16px}
+  .tarjeta:last-child{grid-column:1/-1}
+  .tarjeta .valor{font-size:26px}
   .suma{grid-template-columns:1fr}
   .suma>div{padding:16px;display:grid;grid-template-columns:1fr auto;align-items:baseline;gap:0 12px;border-top:1px solid var(--line)}
   .suma>div:first-child{border-top:0}
@@ -387,10 +396,11 @@ function estrategia(estado, ventas, lotesAbiertos, aportaciones, btcUsdc, tasa, 
   };
   const rent = rentDesde(+hoy - 30 * DIA_MS), rentTotal = rentDesde(0);
   const rentHoy = rentDesde(+new Date(hoy.getFullYear(), hoy.getMonth(), hoy.getDate()));
+  const rentMes = rentDesde(+new Date(hoy.getFullYear(), hoy.getMonth(), 1));      // vuelve a cero cada día 1
   const conDias = propias.filter(v => v.dias !== null);
   const min = b.compras.length ? Math.min(...b.compras) : null, max = b.compras.length ? Math.max(...b.compras) : null;
   return {
-    lotes, trailing: trailingFrenteAFija(ventas), trabajando, alCoste, parte: estado.valor ? Math.min(1, trabajando / estado.valor) : null, rent, rentTotal, rentHoy,
+    lotes, trailing: trailingFrenteAFija(ventas), trabajando, alCoste, parte: estado.valor ? Math.min(1, trabajando / estado.valor) : null, rent, rentTotal, rentHoy, rentMes,
     nVentas: propias.length, pctMedio: propias.length ? propias.reduce((s, v) => s + v.pct, 0) / propias.length : null,
     diasMedio: conDias.length ? conDias.reduce((s, v) => s + v.dias, 0) / conDias.length : null,
     diasAbiertos: lotes.some(l => l.dias !== null) ? Math.max(...lotes.map(l => l.dias || 0)) : null,
@@ -548,6 +558,12 @@ if (typeof module !== 'undefined') module.exports = { montar, rentabilidadMensua
 
   <div class="caja fallo" id="fallo" hidden></div>
   <main id="contenido" hidden>
+    <section id="s-beneficio">
+      <h2>Lo que gana el bot</h2>
+      <p class="guia">Ventas cerradas, sin comisiones. El % es sobre el dinero que tiene trabajando.</p>
+      <div class="tarjetas" id="tarjetas"></div>
+    </section>
+
     <section>
       <h2>Tu dinero</h2>
       <p class="guia">Lo cerrado y lo que sigue abierto van por separado. Las ventas ya están ganadas; el BTC sin vender sube y baja con el precio.</p>
@@ -662,7 +678,7 @@ async function cargar() {
 }
 
 function pintar() {
-  pintarEstado(); pintarDinero(); pintarEscalera(); pintarEvolucion(); pintarMeses(); pintarEstrategia(); pintarLotes(); pintarHacienda();
+  pintarEstado(); pintarBeneficio(); pintarDinero(); pintarEscalera(); pintarEvolucion(); pintarMeses(); pintarEstrategia(); pintarLotes(); pintarHacienda();
 }
 
 function pintarEstado() {
@@ -670,6 +686,22 @@ function pintarEstado() {
   const bot = min > 20 ? `<span class="mal">Sin noticias del bot${f ? ' desde ' + fechaCorta(f) : ''}</span>`
     : T.lotes && T.lotes.pausa ? 'Bot en pausa' : 'Bot en marcha';
   $('estado').innerHTML = `${bot} · BTC a ${eur(T.btcUsdc * T.tasa)} · datos de las ${f ? f.toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit' }) : '—'}`;
+}
+
+function pintarBeneficio() {
+  const L = T.lotes;
+  $('s-beneficio').hidden = !L;
+  if (!L) return;
+  const mes = T.meses[T.meses.length - 1], total = L.rentTotal, desde = new Date(Date.now() - (total ? total.dias : 0) * 864e5);
+  const alDia = r => r && r.dias >= 1 ? ` Un ${masPct(r.pct / r.dias, 2)} al día.` : '';
+  const todo = (r, x, cuando) => Math.abs(x - (r ? r.ganado : 0)) < 0.005 ? '' : ` Con lo del bot antiguo, ${mas(x, 2)}${cuando}.`;
+  $('tarjetas').innerHTML = [
+    ['Hoy', L.rentHoy, ''],
+    [mes ? nombreMes(mes.fecha).split(' ')[0] : 'Este mes', L.rentMes, alDia(L.rentMes) + (mes ? todo(L.rentMes, mes.ganado, '') : '')],
+    ['Total', total, `${total ? ` Desde el ${desde.toLocaleDateString('es-ES', { day: 'numeric', month: 'long' })}.` : ''}${alDia(total)}${todo(total, T.ganado, ' desde agosto')}`]
+  ].map(([n, r, nota]) => { const g = r ? r.ganado : 0, c = g < 0 ? 'mal' : g > 0 ? 'bien' : '';
+    return `<div class="tarjeta"><div class="nombre">${n}</div><div class="valor ${c}">${mas(g, 2)}</div><div class="pct ${c}">${masPct(r ? r.pct : 0, 2)}</div>`
+      + `<div class="nota">${r && r.ventas ? cuantos(r.ventas, 'venta', 'ventas') : 'Sin ventas'}.${nota}</div></div>`; }).join('');
 }
 
 function pintarDinero() {
@@ -760,12 +792,7 @@ function pintarEstrategia() {
   if (L.atascados) lect.push(`<b>${cuantos(L.atascados, 'lote lleva', 'lotes llevan')} más de 30 días sin venderse.</b> Si el número crece, las compras se están quedando arriba.`);
   $('lecturas').innerHTML = lect.map(x => `<li>${x}</li>`).join('');
 
-  const total = L.rentTotal, deHoy = L.rentHoy;
-  const doble = x => x ? `<span class="${x.ganado < 0 ? 'mal' : x.ganado > 0 ? 'bien' : ''}">${mas(x.ganado, 2)}</span><span class="pct">${masPct(x.pct, 2)}</span>` : '—';
   $('datos').innerHTML = [
-    ['Beneficio de hoy', doble(deHoy), deHoy ? `${deHoy.ventas ? cuantos(deHoy.ventas, 'venta', 'ventas') : 'Sin ventas'} desde las 00:00, con ${eur(deHoy.medio)} trabajando de media.` : 'Aún no hay datos.'],
-    ['Beneficio total', doble(total), total ? `${cuantos(total.ventas, 'venta', 'ventas')} desde que empezó el bot, con ${eur(total.medio)} trabajando de media.${total.dias >= 1 ? ` Sale a un ${masPct(total.pct / total.dias, 2)} al día.` : ''} Sin los lotes viejos.` : 'Aún no hay datos.'],
-    ...(total && total.dias > 31 && r ? [['Últimos 30 días', doble(r), `${cuantos(r.ventas, 'venta', 'ventas')}, con ${eur(r.medio)} trabajando de media.`]] : []),
     ['Dinero trabajando', L.parte === null ? '—' : pct(L.parte, 0), `${eur(L.trabajando)} de ${eur(T.valor)}. Si baja mes a mes, se están atascando lotes.`],
     ['Ganancia por venta', L.pctMedio === null ? '—' : masPct(L.pctMedio, 2), `Media de ${cuantos(L.nVentas, 'venta', 'ventas')}, sin comisiones. Debería quedarse cerca del 1 % o más.`],
     ['Trailing o venta fija', L.trailing ? mas(L.trailing.eur, 2) : '—', L.trailing ? `${Math.abs(L.trailing.parte) < 0.005 ? 'Lo mismo' : `Un ${pct(Math.abs(L.trailing.parte), 0)} ${L.trailing.parte < 0 ? 'menos' : 'más'}`} por venta que vendiendo siempre al +1,5 %.${L.trailing.ventas < 30 ? ' Con menos de 30 ventas aún no dice nada.' : ''}` : 'Aún no hay ventas.'],
