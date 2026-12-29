@@ -48,14 +48,9 @@ h3{font-size:16px;font-weight:500;margin-bottom:4px}
 .leyenda i{display:inline-block;width:18px;height:0;border-top:3px solid;vertical-align:middle;margin-right:8px;border-radius:2px}
 .leyenda i.guion{border-top:2px dashed}
 
-.suma{display:grid;grid-template-columns:repeat(3,1fr) 1.25fr;background:var(--panel);border:1px solid var(--line);border-radius:12px;overflow:hidden;margin-bottom:16px}
-.suma .valor,.dato .valor{font-variant-numeric:tabular-nums}
-.suma>div{padding:20px}
-.suma>div:last-child{background:var(--panel2);border-left:1px solid var(--line)}
-.suma .nombre,.dato .nombre{font-size:14px;color:var(--ink-dim)}
-.suma .valor{font-size:26px;font-weight:500;line-height:1.3}
-.suma>div:last-child .valor{font-size:36px;line-height:1.15}
-.suma .nota,.dato .nota{font-size:14px;color:var(--ink-dim);margin-top:4px}
+.dato .valor{font-variant-numeric:tabular-nums}
+.dato .nombre{font-size:14px;color:var(--ink-dim)}
+.dato .nota{font-size:14px;color:var(--ink-dim);margin-top:4px}
 
 .datos{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:4px 20px}
 .dato{display:grid;grid-template-columns:220px 140px 1fr;gap:4px 24px;align-items:baseline;padding:16px 0;border-top:1px solid var(--line)}
@@ -66,7 +61,7 @@ h3{font-size:16px;font-weight:500;margin-bottom:4px}
 .tarjetas{display:grid;grid-template-columns:repeat(3,1fr);gap:16px}
 .tarjeta{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:20px}
 .tarjeta .nombre{font-size:16px}
-.tarjeta .valor{font-size:32px;font-weight:500;line-height:1.3;font-variant-numeric:tabular-nums;white-space:nowrap}
+.tarjeta .valor{font-size:28px;font-weight:500;line-height:1.3;font-variant-numeric:tabular-nums;white-space:nowrap}
 .tarjeta .pct{font-size:18px;font-variant-numeric:tabular-nums}
 .tarjeta .nota{font-size:14px;color:var(--ink-dim);margin-top:8px}
 .escalera{position:relative;height:380px}
@@ -118,14 +113,8 @@ summary{cursor:pointer;font-weight:500;margin-bottom:12px}
   body{padding:20px 16px 48px}
   .tarjetas{grid-template-columns:1fr 1fr;gap:12px}
   .tarjeta{padding:16px}
-  .tarjeta:last-child{grid-column:1/-1}
-  .tarjeta .valor{font-size:26px}
-  .suma{grid-template-columns:1fr}
-  .suma>div{padding:16px;display:grid;grid-template-columns:1fr auto;align-items:baseline;gap:0 12px;border-top:1px solid var(--line)}
-  .suma>div:first-child{border-top:0}
-  .suma>div:last-child{border-left:0}
-  .suma .valor,.suma>div:last-child .valor{font-size:22px}
-  .suma .nota{grid-column:1/-1}
+  .tarjeta:last-child:nth-child(odd){grid-column:1/-1}
+  .tarjeta .valor{font-size:24px}
   .datos{padding:4px 16px}
   .dato{grid-template-columns:1fr auto}
   .dato .nota{grid-column:1/-1}
