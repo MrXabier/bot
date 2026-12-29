@@ -55,12 +55,12 @@ h3{font-size:16px;font-weight:500;margin-bottom:4px}
 .dato .nombre{font-size:16px;color:var(--ink)}
 .dato .valor{font-size:24px;font-weight:500;line-height:1.2;text-align:right;white-space:nowrap}
 .dato .nota{margin-top:0}
-.tarjetas{display:grid;grid-template-columns:repeat(3,1fr);gap:16px}
-.tarjeta{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:20px}
-.tarjeta .nombre{font-size:16px}
-.tarjeta .valor{font-size:28px;font-weight:500;line-height:1.3;font-variant-numeric:tabular-nums;white-space:nowrap}
-.tarjeta .pct{font-size:18px;font-variant-numeric:tabular-nums}
-.tarjeta .nota{font-size:14px;color:var(--ink-dim);margin-top:8px}
+/* panel resumen: medidas y estilo que eligió Xabi en la web de agosto */
+.kpis{display:grid;grid-template-columns:repeat(5,1fr);gap:1px;background:var(--line);border:1px solid var(--line);margin-bottom:24px}
+.kpi{background:var(--panel);padding:18px 16px;min-width:0}
+.kpi .label{font-size:10px;letter-spacing:.08em;text-transform:uppercase;color:var(--ink-dim);margin-bottom:8px}
+.kpi .value{font-family:'SF Mono','Cascadia Mono',Consolas,Menlo,monospace;font-size:22px;font-weight:600;white-space:nowrap}
+.kpi .sub{font-family:'SF Mono','Cascadia Mono',Consolas,Menlo,monospace;font-size:11px;color:var(--ink-dim);margin-top:4px}
 .escalera{position:relative;height:380px}
 .escalera svg{display:block;cursor:pointer}
 .escalera path{fill:none}
@@ -107,11 +107,8 @@ summary{cursor:pointer;font-weight:500;margin-bottom:12px}
 #acceso .boton{width:240px}
 [hidden]{display:none!important}
 @media (max-width:760px){
+  .kpis{grid-template-columns:repeat(2,1fr)}
   body{padding:20px 16px 48px}
-  .tarjetas{grid-template-columns:1fr 1fr;gap:12px}
-  .tarjeta{padding:16px}
-  .tarjeta:last-child:nth-child(odd){grid-column:1/-1}
-  .tarjeta .valor{font-size:24px}
   .datos{padding:4px 16px}
   .dato{grid-template-columns:1fr auto}
   .dato .nota{grid-column:1/-1}
@@ -274,11 +271,14 @@ function meses(aportaciones, historial, ventas, hoy = new Date()) {
     const fin = capitalEn(historial, sig < hoy ? sig : hoy);
     const vs = ventas.filter(v => claveMes(v.fecha) === k);
     const m = { clave: k, fecha: d, enCurso: sig > hoy, ventas: vs.filter(v => !v.trozo).length, ganado: vs.reduce((s, v) => s + v.eur, 0),
-      metido: aportaciones.filter(a => claveMes(a.fecha) === k).reduce((s, a) => s + a.importe, 0), cambio: null, valor: null };
+      metido: aportaciones.filter(a => claveMes(a.fecha) === k).reduce((s, a) => s + a.importe, 0), cambio: null, pct: null, valor: null };
     // las aportaciones se descuentan según la fecha de las lecturas usadas, no la del calendario
     if (fin && fin.fecha > ini.fecha) {
-      const metido = aportaciones.filter(a => a.fecha > ini.fecha && a.fecha <= fin.fecha).reduce((s, a) => s + a.importe, 0);
-      m.cambio = fin.valor - ini.valor - metido;
+      const nuevas = aportaciones.filter(a => a.fecha > ini.fecha && a.fecha <= fin.fecha);
+      m.cambio = fin.valor - ini.valor - nuevas.reduce((s, a) => s + a.importe, 0);
+      // % sobre el capital medio del mes: cada ingreso cuenta por los días que ha estado
+      const medio = ini.valor + nuevas.reduce((s, a) => s + a.importe * (fin.fecha - a.fecha) / (fin.fecha - ini.fecha), 0);
+      m.pct = medio > 0 ? m.cambio / medio : null;
       m.valor = fin.valor;
       ini = fin;
     }
@@ -522,7 +522,7 @@ function opcionesGrafica(formato, extra = {}) {
 const linea = (label, data, color, guiones) => ({ label, data, borderColor: color, backgroundColor: color, borderWidth: guiones ? 1.5 : 2,
   borderDash: guiones ? [6, 4] : [], pointRadius: 0, pointHoverRadius: 4, tension: 0, spanGaps: true });
 
-if (typeof module !== 'undefined') module.exports = { montar, rentabilidadMensual, trailingFrenteAFija, escalera, simular, impuesto, num, eur, mas, pct, masPct, parseNum, parseFecha };
+if (typeof module !== 'undefined') module.exports = { montar, meses, rentabilidadMensual, trailingFrenteAFija, escalera, simular, impuesto, num, eur, mas, pct, masPct, parseNum, parseFecha };
 </script>
 </head>
 <body>
@@ -547,10 +547,25 @@ if (typeof module !== 'undefined') module.exports = { montar, rentabilidadMensua
 
   <div class="caja fallo" id="fallo" hidden></div>
   <main id="contenido" hidden>
+    <div class="kpis" id="kpis"></div>
+
     <section>
-      <h2>Resumen</h2>
-      <p class="guia">Todo sin comisiones. Las ventas ya están ganadas; el BTC sin vender sube y baja con el precio. El % de hoy, del mes y de este bot es sobre el dinero que tiene trabajando.</p>
-      <div class="tarjetas" id="tarjetas"></div>
+      <h2>Beneficio por mes</h2>
+      <p class="guia">Meses naturales, del día 1 al último. Agosto empieza el día 5.</p>
+      <div class="caja">
+        <div class="cabeza">
+          <div><h3 id="tit-meses"></h3><p class="guia" id="guia-meses"></p></div>
+          <div class="seg" role="group" aria-label="Qué ver en la gráfica">
+            <button data-ver="cambio">€</button>
+            <button data-ver="pct">%</button>
+            <button data-ver="ganado">Solo ventas</button>
+          </div>
+        </div>
+        <div class="lienzo"><canvas id="g-meses" role="img" aria-label="Resultado de cada mes; los números están en la tabla"></canvas></div>
+        <div class="tabla"><table>
+          <thead><tr><th>Mes</th><th>Beneficio</th><th>%</th><th>Ganado en ventas</th><th>Ventas</th><th>Metido</th><th>Valor al final</th></tr></thead>
+          <tbody id="t-meses"></tbody></table></div>
+      </div>
     </section>
 
     <section>
@@ -569,24 +584,6 @@ if (typeof module !== 'undefined') module.exports = { montar, rentabilidadMensua
         <p class="tenue" id="viejos"></p>
         <div class="escalera" id="escalera"></div>
         <p class="detalle" id="detalle" aria-live="polite"></p>
-      </div>
-    </section>
-
-    <section>
-      <h2>Mes a mes</h2>
-      <p class="guia">Meses naturales, del día 1 al último. Agosto empieza el día 5.</p>
-      <div class="caja">
-        <div class="cabeza">
-          <div><h3 id="tit-meses"></h3><p class="guia" id="guia-meses"></p></div>
-          <div class="seg" role="group" aria-label="Qué ver en la gráfica">
-            <button id="ver-ganado" aria-pressed="true">Ganado en ventas</button>
-            <button id="ver-cambio" aria-pressed="false">Valor total</button>
-          </div>
-        </div>
-        <div class="lienzo"><canvas id="g-meses" role="img" aria-label="Resultado de cada mes; los números están en la tabla"></canvas></div>
-        <div class="tabla"><table>
-          <thead><tr><th>Mes</th><th>Metido</th><th>Ventas</th><th>Ganado en ventas</th><th>Cambio del valor</th><th>Valor al final</th></tr></thead>
-          <tbody id="t-meses"></tbody></table></div>
       </div>
     </section>
 
@@ -632,7 +629,7 @@ if (typeof module !== 'undefined') module.exports = { montar, rentabilidadMensua
 'use strict';
 const HUELLA = 'f5bbdb7a2154491e416335295ba86604df38b9dc2aa67d5c1daf24ab85d83cf8';
 const graficas = {};
-let T = null, verMeses = 'ganado';
+let T = null, verMeses = 'cambio';
 
 async function entrar() {
   const b = await crypto.subtle.digest('SHA-256', new TextEncoder().encode($('clave').value));
@@ -675,23 +672,22 @@ function pintarEstado() {
 
 function pintarResumen() {
   const L = T.lotes, mes = T.meses[T.meses.length - 1], dif = T.valor - T.invertido, f = T.fiscal[T.fiscal.length - 1];
-  const alDia = r => r && r.dias >= 1 ? `, un ${masPct(r.pct / r.dias, 2)} al día` : '';
-  const nVentas = n => n ? cuantos(n, 'venta', 'ventas') : 'Sin ventas';
-  const bot = (nombre, r, nota) => [nombre, mas(r ? r.ganado : 0, 2), masPct(r ? r.pct : 0, 2), nVentas(r ? r.ventas : 0) + nota, r ? r.ganado : 0];
-  const total = L && L.rentTotal, antes = mes && L && L.rentMes ? mes.ganado - L.rentMes.ganado : 0;
-  const c = [
-    ['Has invertido', eur(T.invertido), '', cuantos(T.aportaciones.length, 'ingreso', 'ingresos') + ' desde agosto', 0],
-    ['Vale ahora', eur(T.valor), '', 'Si lo vendieras todo', 0],
-    ['Diferencia', mas(dif), masPct(T.valor / T.invertido - 1), 'Lo que vale menos lo invertido', dif],
-    ['BTC sin vender', mas(T.sinVender), '', 'Cambia con el precio de BTC', T.sinVender],
-    ...(L ? [bot('Ganado hoy', L.rentHoy, ''),
-      bot('Ganado en ' + (mes ? nombreMes(mes.fecha).split(' ')[0].toLowerCase() : 'el mes'), L.rentMes, alDia(L.rentMes) + (Math.abs(antes) >= 0.005 ? `. Con el bot antiguo, ${mas(mes.ganado, 2)}` : '')),
-      bot('Ganado con este bot', total, total ? ` desde el ${new Date(Date.now() - total.dias * 864e5).toLocaleDateString('es-ES', { day: 'numeric', month: 'short' })}${alDia(total)}` : '')] : []),
-    ['Ganado en total', mas(T.ganado, 2), masPct(T.ganado / T.invertido, 2), 'Desde agosto, con el bot antiguo. % sobre lo invertido', T.ganado],
-    ...(f ? [['Impuestos de ' + f.anio, eur(f.pagar, 2), '', 'Estimación, detalle más abajo', 0]] : [])
-  ];
-  $('tarjetas').innerHTML = c.map(([n, v, p, nota, s]) => { const col = s < 0 ? 'mal' : s > 0 ? 'bien' : '';
-    return `<div class="tarjeta"><div class="nombre">${n}</div><div class="valor ${col}">${v}</div>${p ? `<div class="pct ${col}">${p}</div>` : ''}<div class="nota">${nota}</div></div>`; }).join('');
+  const reales = T.ventas.filter(v => !v.trozo), deLotes = reales.filter(v => v.bot !== 'antiguo').length;
+  const nVentas = n => n ? cuantos(n, 'venta', 'ventas') : 'sin ventas', r = L || {};
+  const bot = (nombre, x, nota = '') => [nombre, mas(x ? x.ganado : 0, 2), `${masPct(x ? x.pct : 0, 2)} · ${nVentas(x ? x.ventas : 0)}${nota}`, x ? x.ganado : 0];
+  const total = r.rentTotal, nombre = mes ? nombreMes(mes.fecha).split(' ')[0].toLowerCase() : 'el mes';
+  $('kpis').innerHTML = [
+    ['Capital total', eur(T.valor, 2), 'si lo vendieras todo ahora', 0],
+    ['Ganancia trading', mas(dif, 2), `${masPct(T.valor / T.invertido - 1)} · ${eur(T.valor)} actual − ${eur(T.invertido)} aportado`, dif],
+    ['Ventas', num(reales.length), `${num(deLotes)} de lotes · ${num(reales.length - deLotes)} del bot antiguo`, 0],
+    bot('Resultado de los lotes', total, total && total.dias >= 1 ? ` · ${masPct(total.pct / total.dias, 2)} al día` : ''),
+    ['Impuestos estimados' + (f ? ' ' + f.anio : ''), f ? eur(f.pagar, 2) : '—', 'solo tributa lo vendido', 0],
+    bot('Ganado hoy', r.rentHoy),
+    bot('Ganado en ' + nombre, r.rentMes, mes && Math.abs(mes.ganado - (r.rentMes ? r.rentMes.ganado : 0)) >= 0.005 ? ` · con el bot antiguo ${mas(mes.ganado, 2)}` : ''),
+    ['Ganado en ventas', mas(T.ganado, 2), `${masPct(T.ganado / T.invertido, 2)} de lo aportado · desde agosto`, T.ganado],
+    ['Invertido', eur(T.invertido), cuantos(T.aportaciones.length, 'ingreso', 'ingresos') + ' desde agosto', 0],
+    ['BTC sin vender', mas(T.sinVender, 2), 'cambia con el precio de BTC', T.sinVender]
+  ].map(([n, v, nota, s]) => `<div class="kpi"><div class="label">${n}</div><div class="value ${s < 0 ? 'mal' : s > 0 ? 'bien' : ''}">${v}</div><div class="sub">${nota}</div></div>`).join('');
 }
 
 function pintarEscalera() {
@@ -741,19 +737,20 @@ function pintarEvolucion() {
 }
 
 function pintarMeses() {
-  const g = verMeses === 'ganado', v = T.meses.map(m => g ? m.ganado : m.cambio);
-  $('ver-ganado').setAttribute('aria-pressed', g); $('ver-cambio').setAttribute('aria-pressed', !g);
-  $('tit-meses').textContent = g ? 'Ganado en ventas' : 'Cambio del valor total';
-  $('guia-meses').textContent = g ? 'Solo lo cerrado, sin comisiones. Es lo que depende del bot.'
+  const p = verMeses === 'pct', v = T.meses.map(m => m[verMeses]);
+  document.querySelectorAll('[data-ver]').forEach(b => b.setAttribute('aria-pressed', b.dataset.ver === verMeses));
+  $('tit-meses').textContent = { cambio: 'Beneficio en €', pct: 'Beneficio en %', ganado: 'Ganado en ventas' }[verMeses];
+  $('guia-meses').textContent = verMeses === 'ganado' ? 'Solo lo cerrado, sin comisiones. Es lo que depende del bot.'
     : 'Incluye el BTC sin vender. Lo que metes no cuenta como ganancia.';
-  const op = opcionesGrafica(x => mas(x, 0));
-  op.plugins.tooltip.callbacks.label = c => ' ' + mas(c.parsed.y, 2);
+  const op = opcionesGrafica(x => p ? masPct(x) : mas(x, 0));
+  op.plugins.tooltip.callbacks.label = c => ' ' + (p ? masPct(c.parsed.y, 2) : mas(c.parsed.y, 2));
   cambiar('meses', { type: 'bar', data: { labels: T.meses.map(m => m.fecha.toLocaleDateString('es-ES', { month: 'short' }) + (m.enCurso ? ' (en curso)' : '')),
     datasets: [{ data: v, backgroundColor: v.map(x => css(x < 0 ? '--mal' : '--s1')), maxBarThickness: 24, borderRadius: 4 }] }, options: op });
   const c = (x, dec) => x === null ? '—' : `<span class="${x < 0 ? 'mal' : ''}">${mas(x, dec)}</span>`, s = k => T.meses.reduce((a, m) => a + (m[k] || 0), 0);
-  $('t-meses').innerHTML = T.meses.map(m => fila([nombreMes(m.fecha) + (m.enCurso ? ' <span class="tenue">en curso</span>' : ''), eur(m.metido), m.ventas,
-    c(m.ganado, 2), c(m.cambio, 2), m.valor === null ? '—' : eur(m.valor)])).reverse().join('')
-    + fila(['Total', eur(s('metido')), s('ventas'), c(s('ganado'), 2), c(s('cambio'), 2), ''], 'total');
+  const cp = x => x === null ? '—' : `<span class="${x < 0 ? 'mal' : ''}">${masPct(x, 2)}</span>`;
+  $('t-meses').innerHTML = T.meses.map(m => fila([nombreMes(m.fecha) + (m.enCurso ? ' <span class="tenue">en curso</span>' : ''), c(m.cambio, 2), cp(m.pct),
+    c(m.ganado, 2), m.ventas, eur(m.metido), m.valor === null ? '—' : eur(m.valor)])).reverse().join('')
+    + fila(['Total', c(s('cambio'), 2), '', c(s('ganado'), 2), s('ventas'), eur(s('metido')), ''], 'total');
 }
 
 function pintarEstrategia() {
@@ -804,8 +801,7 @@ function pintarHacienda() {
 
 $('entrar').onclick = entrar;
 $('clave').addEventListener('keydown', e => { if (e.key === 'Enter') entrar(); });
-$('ver-ganado').onclick = () => { verMeses = 'ganado'; pintarMeses(); };
-$('ver-cambio').onclick = () => { verMeses = 'cambio'; pintarMeses(); };
+document.querySelectorAll('[data-ver]').forEach(b => { b.onclick = () => { verMeses = b.dataset.ver; pintarMeses(); }; });
 ponerTema(() => { if (T) pintar(); });
 let anchoAntes = innerWidth;
 addEventListener('resize', () => { if (T && innerWidth !== anchoAntes) { anchoAntes = innerWidth; pintarEscalera(); } });
