@@ -60,6 +60,7 @@ h3{font-size:16px;font-weight:500;margin-bottom:4px}
 .dato .nombre{font-size:16px;color:var(--ink)}
 .dato .valor{font-size:24px;font-weight:500;line-height:1.2;text-align:right;white-space:nowrap}
 .dato .nota{margin-top:0}
+.dato .pct{display:block;font-size:16px;color:var(--ink-dim);margin-top:4px}
 .escalera{position:relative;height:380px}
 .escalera svg{display:block;cursor:pointer}
 .escalera path{fill:none}
@@ -370,24 +371,26 @@ function estrategia(estado, ventas, lotesAbiertos, aportaciones, btcUsdc, tasa, 
   const deLotes = ventas.filter(v => v.bot !== 'antiguo');
   const propias = ventas.filter(v => v.bot === 'lotes');
 
-  // Dinero trabajando de media en los últimos 30 días (o desde que empezó): se parte del de hoy y se deshacen
-  // hacia atrás los ingresos, lo ganado y lo cobrado de los lotes viejos.
+  // Ganado en ventas desde una fecha, sobre el dinero trabajando de media desde entonces: se parte del de ahora
+  // y se deshacen hacia atrás los ingresos, lo ganado y lo cobrado de los lotes viejos.
   const primera = Math.min(...lotesAbiertos.map(l => +l.fecha), ...propias.map(v => +v.fecha - (v.dias || 0) * DIA_MS));
-  let rent = null;
-  if (isFinite(primera)) {
-    const desde = Math.max(primera, +hoy - 30 * DIA_MS), dias = (hoy - desde) / DIA_MS;
+  const rentDesde = inicio => {
+    const desde = Math.max(primera, inicio), dias = (hoy - desde) / DIA_MS;
+    if (!isFinite(primera) || !(dias > 0)) return null;
     const flujos = [...aportaciones.map(a => ({ t: +a.fecha, x: a.importe })),
-      ...deLotes.map(v => ({ t: +v.fecha, x: v.bot === 'viejo' ? v.cobrado : v.eur }))].filter(f => f.t > desde).sort((x, y) => y.t - x.t);
+      ...deLotes.map(v => ({ t: +v.fecha, x: v.bot === 'viejo' ? v.cobrado : v.eur }))].filter(f => f.t >= desde).sort((x, y) => y.t - x.t);
     let w = alCoste, t = +hoy, suma = 0;
     for (const f of flujos) { suma += Math.max(w, 0) * (t - f.t); w -= f.x; t = f.t; }
     suma += Math.max(w, 0) * (t - desde);
-    const medio = suma / (hoy - desde), ganado = propias.filter(v => +v.fecha > desde).reduce((s, v) => s + v.eur, 0);
-    if (medio > 0) rent = { pct: ganado / medio, dias, medio, ganado, ventas: propias.filter(v => +v.fecha > desde).length };
-  }
+    const medio = suma / (hoy - desde), vs = propias.filter(v => +v.fecha >= desde), ganado = vs.reduce((s, v) => s + v.eur, 0);
+    return medio > 0 ? { pct: ganado / medio, dias, medio, ganado, ventas: vs.length } : null;
+  };
+  const rent = rentDesde(+hoy - 30 * DIA_MS), rentTotal = rentDesde(0);
+  const rentHoy = rentDesde(+new Date(hoy.getFullYear(), hoy.getMonth(), hoy.getDate()));
   const conDias = propias.filter(v => v.dias !== null);
   const min = b.compras.length ? Math.min(...b.compras) : null, max = b.compras.length ? Math.max(...b.compras) : null;
   return {
-    lotes, trailing: trailingFrenteAFija(ventas), trabajando, alCoste, parte: estado.valor ? Math.min(1, trabajando / estado.valor) : null, rent,
+    lotes, trailing: trailingFrenteAFija(ventas), trabajando, alCoste, parte: estado.valor ? Math.min(1, trabajando / estado.valor) : null, rent, rentTotal, rentHoy,
     nVentas: propias.length, pctMedio: propias.length ? propias.reduce((s, v) => s + v.pct, 0) / propias.length : null,
     diasMedio: conDias.length ? conDias.reduce((s, v) => s + v.dias, 0) / conDias.length : null,
     diasAbiertos: lotes.some(l => l.dias !== null) ? Math.max(...lotes.map(l => l.dias || 0)) : null,
@@ -757,10 +760,13 @@ function pintarEstrategia() {
   if (L.atascados) lect.push(`<b>${cuantos(L.atascados, 'lote lleva', 'lotes llevan')} más de 30 días sin venderse.</b> Si el número crece, las compras se están quedando arriba.`);
   $('lecturas').innerHTML = lect.map(x => `<li>${x}</li>`).join('');
 
-  const rDias = r ? Math.max(1, Math.round(r.dias)) : 0;
+  const total = L.rentTotal, deHoy = L.rentHoy;
+  const doble = x => x ? `<span class="${x.ganado < 0 ? 'mal' : x.ganado > 0 ? 'bien' : ''}">${mas(x.ganado, 2)}</span><span class="pct">${masPct(x.pct, 2)}</span>` : '—';
   $('datos').innerHTML = [
+    ['Beneficio de hoy', doble(deHoy), deHoy ? `${deHoy.ventas ? cuantos(deHoy.ventas, 'venta', 'ventas') : 'Sin ventas'} desde las 00:00, con ${eur(deHoy.medio)} trabajando de media.` : 'Aún no hay datos.'],
+    ['Beneficio total', doble(total), total ? `${cuantos(total.ventas, 'venta', 'ventas')} desde que empezó el bot, con ${eur(total.medio)} trabajando de media.${total.dias >= 1 ? ` Sale a un ${masPct(total.pct / total.dias, 2)} al día.` : ''} Sin los lotes viejos.` : 'Aún no hay datos.'],
+    ...(total && total.dias > 31 && r ? [['Últimos 30 días', doble(r), `${cuantos(r.ventas, 'venta', 'ventas')}, con ${eur(r.medio)} trabajando de media.`]] : []),
     ['Dinero trabajando', L.parte === null ? '—' : pct(L.parte, 0), `${eur(L.trabajando)} de ${eur(T.valor)}. Si baja mes a mes, se están atascando lotes.`],
-    ['Rentabilidad de ese dinero', r ? masPct(r.pct, 2) : '—', r ? `${rDias === 1 ? 'Último día' : 'Últimos ' + rDias + ' días'}: ${mas(r.ganado, 2)} con ${eur(r.medio)} de media. Es la nota del bot, sin los lotes viejos.` : 'Aún no hay datos.'],
     ['Ganancia por venta', L.pctMedio === null ? '—' : masPct(L.pctMedio, 2), `Media de ${cuantos(L.nVentas, 'venta', 'ventas')}, sin comisiones. Debería quedarse cerca del 1 % o más.`],
     ['Trailing o venta fija', L.trailing ? mas(L.trailing.eur, 2) : '—', L.trailing ? `${Math.abs(L.trailing.parte) < 0.005 ? 'Lo mismo' : `Un ${pct(Math.abs(L.trailing.parte), 0)} ${L.trailing.parte < 0 ? 'menos' : 'más'}`} por venta que vendiendo siempre al +1,5 %.${L.trailing.ventas < 30 ? ' Con menos de 30 ventas aún no dice nada.' : ''}` : 'Aún no hay ventas.'],
     ['Ventas al día', r ? num(r.ventas / Math.max(1, r.dias), 1) : '—', 'Si baja mucho, falta movimiento o las compras están demasiado separadas.'],

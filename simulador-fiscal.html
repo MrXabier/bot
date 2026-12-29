@@ -63,6 +63,7 @@ h3{font-size:16px;font-weight:500;margin-bottom:4px}
 .dato .nombre{font-size:16px;color:var(--ink)}
 .dato .valor{font-size:24px;font-weight:500;line-height:1.2;text-align:right;white-space:nowrap}
 .dato .nota{margin-top:0}
+.dato .pct{display:block;font-size:16px;color:var(--ink-dim);margin-top:4px}
 .escalera{position:relative;height:380px}
 .escalera svg{display:block;cursor:pointer}
 .escalera path{fill:none}
@@ -373,24 +374,26 @@ function estrategia(estado, ventas, lotesAbiertos, aportaciones, btcUsdc, tasa, 
   const deLotes = ventas.filter(v => v.bot !== 'antiguo');
   const propias = ventas.filter(v => v.bot === 'lotes');
 
-  // Dinero trabajando de media en los últimos 30 días (o desde que empezó): se parte del de hoy y se deshacen
-  // hacia atrás los ingresos, lo ganado y lo cobrado de los lotes viejos.
+  // Ganado en ventas desde una fecha, sobre el dinero trabajando de media desde entonces: se parte del de ahora
+  // y se deshacen hacia atrás los ingresos, lo ganado y lo cobrado de los lotes viejos.
   const primera = Math.min(...lotesAbiertos.map(l => +l.fecha), ...propias.map(v => +v.fecha - (v.dias || 0) * DIA_MS));
-  let rent = null;
-  if (isFinite(primera)) {
-    const desde = Math.max(primera, +hoy - 30 * DIA_MS), dias = (hoy - desde) / DIA_MS;
+  const rentDesde = inicio => {
+    const desde = Math.max(primera, inicio), dias = (hoy - desde) / DIA_MS;
+    if (!isFinite(primera) || !(dias > 0)) return null;
     const flujos = [...aportaciones.map(a => ({ t: +a.fecha, x: a.importe })),
-      ...deLotes.map(v => ({ t: +v.fecha, x: v.bot === 'viejo' ? v.cobrado : v.eur }))].filter(f => f.t > desde).sort((x, y) => y.t - x.t);
+      ...deLotes.map(v => ({ t: +v.fecha, x: v.bot === 'viejo' ? v.cobrado : v.eur }))].filter(f => f.t >= desde).sort((x, y) => y.t - x.t);
     let w = alCoste, t = +hoy, suma = 0;
     for (const f of flujos) { suma += Math.max(w, 0) * (t - f.t); w -= f.x; t = f.t; }
     suma += Math.max(w, 0) * (t - desde);
-    const medio = suma / (hoy - desde), ganado = propias.filter(v => +v.fecha > desde).reduce((s, v) => s + v.eur, 0);
-    if (medio > 0) rent = { pct: ganado / medio, dias, medio, ganado, ventas: propias.filter(v => +v.fecha > desde).length };
-  }
+    const medio = suma / (hoy - desde), vs = propias.filter(v => +v.fecha >= desde), ganado = vs.reduce((s, v) => s + v.eur, 0);
+    return medio > 0 ? { pct: ganado / medio, dias, medio, ganado, ventas: vs.length } : null;
+  };
+  const rent = rentDesde(+hoy - 30 * DIA_MS), rentTotal = rentDesde(0);
+  const rentHoy = rentDesde(+new Date(hoy.getFullYear(), hoy.getMonth(), hoy.getDate()));
   const conDias = propias.filter(v => v.dias !== null);
   const min = b.compras.length ? Math.min(...b.compras) : null, max = b.compras.length ? Math.max(...b.compras) : null;
   return {
-    lotes, trailing: trailingFrenteAFija(ventas), trabajando, alCoste, parte: estado.valor ? Math.min(1, trabajando / estado.valor) : null, rent,
+    lotes, trailing: trailingFrenteAFija(ventas), trabajando, alCoste, parte: estado.valor ? Math.min(1, trabajando / estado.valor) : null, rent, rentTotal, rentHoy,
     nVentas: propias.length, pctMedio: propias.length ? propias.reduce((s, v) => s + v.pct, 0) / propias.length : null,
     diasMedio: conDias.length ? conDias.reduce((s, v) => s + v.dias, 0) / conDias.length : null,
     diasAbiertos: lotes.some(l => l.dias !== null) ? Math.max(...lotes.map(l => l.dias || 0)) : null,
