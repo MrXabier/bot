@@ -83,11 +83,10 @@ h3{font-size:16px;font-weight:500;margin-bottom:4px}
 .menu i{font-style:normal;white-space:nowrap;margin-right:8px}
 .menu i::before{content:"";display:inline-block;width:12px;height:4px;border-radius:2px;vertical-align:middle;margin-right:6px;background:var(--s1)}
 .menu i.c::before{background:var(--s2)}
-.escalera{position:relative;height:380px}
-.escalera svg{display:block;cursor:pointer}
+.escalera{position:relative;cursor:pointer;margin:12px 0}
+.escalera svg{display:block}
 .escalera path{fill:none}
 .lateral{stroke:var(--line);stroke-width:4;stroke-linecap:round}
-.guion{stroke:var(--ink-dim);stroke-width:1;opacity:.6}
 .peldano{stroke-width:4;stroke-linecap:round}
 .peldano.venta{stroke:var(--s1)}
 .peldano.subiendo{stroke:var(--bien)}
@@ -97,7 +96,7 @@ h3{font-size:16px;font-weight:500;margin-bottom:4px}
 .marca{position:absolute;transform:translateY(-50%);font-size:15px;line-height:20px;white-space:nowrap;font-variant-numeric:tabular-nums}
 .marca span{color:var(--ink-dim);font-size:14px}
 .marca.precio{font-weight:600}
-.detalle{min-height:48px;padding-top:12px;border-top:1px solid var(--line)}
+.detalle{position:sticky;bottom:0;background:var(--panel);min-height:48px;padding:12px 0;border-top:1px solid var(--line)}
 .lista{list-style:none}
 .lista li{padding:10px 0;border-top:1px solid var(--line)}
 .lista li:first-child{border-top:0;padding-top:4px}
@@ -428,25 +427,21 @@ function estrategia(estado, ventas, lotesAbiertos, aportaciones, btcUsdc, tasa, 
 
 // ---------------------------------------------------------------- escalera (ventas arriba, precio en medio, compras abajo)
 // Devuelve los peldaños y las etiquetas importantes, con su altura en puntos (0 = arriba).
-function escalera(L, compras, precio, alto = 380, margen = 60, hueco = 26) {
+function escalera(L, compras, precio) {
   const ventas = L.lotes.map(l => ({ tipo: l.stop ? 'subiendo' : 'venta', precio: l.stop || l.venta, lote: l }));
   const peldanos = [...ventas, ...compras.map(c => ({ tipo: 'compra', precio: c }))].sort((a, b) => b.precio - a.precio);
-  const todos = [precio, ...peldanos.map(p => p.precio)], max = Math.max(...todos), min = Math.min(...todos);
-  const y = v => max === min ? alto / 2 : margen + (max - v) / (max - min) * (alto - 2 * margen);
-  peldanos.forEach(p => { p.y = y(p.precio); });
-  const marcas = [];
-  const marcar = (p, texto) => { if (p && !marcas.some(m => m.peldano === p)) marcas.push({ peldano: p, precio: p.precio, texto, y: p.y }); };
-  const subiendo = peldanos.filter(p => p.tipo === 'subiendo'), v = peldanos.filter(p => p.tipo === 'venta'), c = peldanos.filter(p => p.tipo === 'compra');
-  marcar(subiendo[0], 'Vende si baja a');
-  marcar(v[v.length - 1], 'Próxima venta');
-  marcar(v[0], 'Última venta');
-  marcar(c[0], 'Próxima compra');
-  marcar(c[c.length - 1], 'Última compra');
-  // las etiquetas se separan desde el precio hacia fuera para que no se pisen
-  const yPrecio = y(precio);
-  [[marcas.filter(m => m.precio > precio).sort((a, b) => a.precio - b.precio), -1], [marcas.filter(m => m.precio <= precio).sort((a, b) => b.precio - a.precio), 1]]
-    .forEach(([lista, s]) => { let ant = yPrecio; lista.forEach(m => { m.yTexto = s < 0 ? Math.min(m.y, ant - hueco) : Math.max(m.y, ant + hueco); ant = m.yTexto; }); });
-  return { alto, peldanos, marcas, yPrecio };
+  const v = peldanos.filter(p => p.tipo === 'venta'), c = peldanos.filter(p => p.tipo === 'compra');
+  // todas las ventas llevan su precio; de las compras, la primera y la última
+  peldanos.forEach(p => { p.texto = p.tipo === 'subiendo' ? 'si baja' : ''; p.marcado = p.tipo !== 'compra'; });
+  if (v.length) v[v.length - 1].texto = 'próxima venta';
+  if (c.length) { c[c.length - 1].texto = 'última compra'; c[0].texto = 'próxima compra'; c[0].marcado = c[c.length - 1].marcado = true; }
+  // un peldaño por orden, en orden de precio y no a escala: así cabe el precio de cada venta
+  const ahora = { precio, ahora: true }, k = peldanos.findIndex(p => p.precio <= precio), filas = peldanos.slice();
+  filas.splice(k < 0 ? filas.length : k, 0, ahora);
+  const alto = p => p.ahora ? 36 : p.marcado ? 22 : 12;
+  let y = 0;
+  filas.forEach(p => { p.y = y + alto(p) / 2; y += alto(p); });
+  return { alto: y, peldanos, marcas: peldanos.filter(p => p.marcado), yPrecio: ahora.y };
 }
 
 // ---------------------------------------------------------------- simulador
