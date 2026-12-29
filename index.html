@@ -31,6 +31,7 @@ h1{font-size:24px;font-weight:500;line-height:1.25}
 .boton.fuerte,.boton.fuerte:hover{background:var(--ink);border-color:var(--ink);color:var(--bg)}
 .boton.fuerte:hover{opacity:.9}
 :focus-visible{outline:2px solid var(--s1);outline-offset:2px}
+main{overflow-x:clip}
 section{margin-bottom:48px}
 h2{font-size:20px;font-weight:500;margin-bottom:4px}
 h2+.caja{margin-top:12px}
@@ -56,11 +57,20 @@ h3{font-size:16px;font-weight:500;margin-bottom:4px}
 .dato .valor{font-size:24px;font-weight:500;line-height:1.2;text-align:right;white-space:nowrap}
 .dato .nota{margin-top:0}
 /* panel resumen: medidas y estilo que eligió Xabi en la web de agosto */
-.kpis{display:grid;grid-template-columns:repeat(5,1fr);gap:1px;background:var(--line);border:1px solid var(--line);margin-bottom:24px}
+.kpis{display:grid;grid-template-columns:1.1fr .9fr 1.4fr 1.4fr;gap:1px;background:var(--line);border:1px solid var(--line);margin-bottom:24px}
 .kpi{background:var(--panel);padding:18px 16px;min-width:0}
 .kpi .label{font-size:10px;letter-spacing:.08em;text-transform:uppercase;color:var(--ink-dim);margin-bottom:8px}
 .kpi .value{font-family:'SF Mono','Cascadia Mono',Consolas,Menlo,monospace;font-size:22px;font-weight:600;white-space:nowrap}
 .kpi .sub{font-family:'SF Mono','Cascadia Mono',Consolas,Menlo,monospace;font-size:11px;color:var(--ink-dim);margin-top:4px}
+.kpi .de{font-size:15px;color:var(--ink-dim)}
+.kpi table{width:100%;border-collapse:collapse;font-family:'SF Mono','Cascadia Mono',Consolas,Menlo,monospace;font-size:14px;font-weight:600}
+.kpi th,.kpi td{padding:2px 0;border:0;text-align:right;white-space:nowrap}
+.kpi td{padding-left:12px}
+.kpi .pct{font-size:16px;font-weight:600;margin-top:4px}
+.kpi th{text-align:left;font-weight:400;color:var(--ink-dim)}
+.kpi.fila{grid-column:1/-1;display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 16px;padding:12px 16px}
+.kpi.fila .label,.kpi.fila .sub{margin:0}
+.kpi.fila .value{font-size:16px}
 .escalera{position:relative;height:380px}
 .escalera svg{display:block;cursor:pointer}
 .escalera path{fill:none}
@@ -106,8 +116,10 @@ summary{cursor:pointer;font-weight:500;margin-bottom:12px}
 #acceso input{font:16px var(--sans);padding:12px 14px;border-radius:8px;border:1px solid var(--line);background:var(--panel);color:var(--ink);width:240px;text-align:center}
 #acceso .boton{width:240px}
 [hidden]{display:none!important}
+@media (max-width:1080px){.kpis{grid-template-columns:repeat(2,1fr)}}
 @media (max-width:760px){
-  .kpis{grid-template-columns:repeat(2,1fr)}
+  .kpi.ancha{grid-column:1/-1}
+  .kpi .de{display:block}
   body{padding:20px 16px 48px}
   .datos{padding:4px 16px}
   .dato{grid-template-columns:1fr auto}
@@ -671,23 +683,19 @@ function pintarEstado() {
 }
 
 function pintarResumen() {
-  const L = T.lotes, mes = T.meses[T.meses.length - 1], dif = T.valor - T.invertido, f = T.fiscal[T.fiscal.length - 1];
-  const reales = T.ventas.filter(v => !v.trozo), deLotes = reales.filter(v => v.bot !== 'antiguo').length;
-  const nVentas = n => n ? cuantos(n, 'venta', 'ventas') : 'sin ventas', r = L || {};
-  const bot = (nombre, x, nota = '') => [nombre, mas(x ? x.ganado : 0, 2), `${masPct(x ? x.pct : 0, 2)} · ${nVentas(x ? x.ventas : 0)}${nota}`, x ? x.ganado : 0];
-  const total = r.rentTotal, nombre = mes ? nombreMes(mes.fecha).split(' ')[0].toLowerCase() : 'el mes';
-  $('kpis').innerHTML = [
-    ['Capital total', eur(T.valor, 2), 'si lo vendieras todo ahora', 0],
-    ['Ganancia trading', mas(dif, 2), `${masPct(T.valor / T.invertido - 1)} · ${eur(T.valor)} actual − ${eur(T.invertido)} aportado`, dif],
-    ['Ventas', num(reales.length), `${num(deLotes)} de lotes · ${num(reales.length - deLotes)} del bot antiguo`, 0],
-    bot('Resultado de los lotes', total, total && total.dias >= 1 ? ` · ${masPct(total.pct / total.dias, 2)} al día` : ''),
-    ['Impuestos estimados' + (f ? ' ' + f.anio : ''), f ? eur(f.pagar, 2) : '—', 'solo tributa lo vendido', 0],
-    bot('Ganado hoy', r.rentHoy),
-    bot('Ganado en ' + nombre, r.rentMes, mes && Math.abs(mes.ganado - (r.rentMes ? r.rentMes.ganado : 0)) >= 0.005 ? ` · con el bot antiguo ${mas(mes.ganado, 2)}` : ''),
-    ['Ganado en ventas', mas(T.ganado, 2), `${masPct(T.ganado / T.invertido, 2)} de lo aportado · desde agosto`, T.ganado],
-    ['Invertido', eur(T.invertido), cuantos(T.aportaciones.length, 'ingreso', 'ingresos') + ' desde agosto', 0],
-    ['BTC sin vender', mas(T.sinVender, 2), 'cambia con el precio de BTC', T.sinVender]
-  ].map(([n, v, nota, s]) => `<div class="kpi"><div class="label">${n}</div><div class="value ${s < 0 ? 'mal' : s > 0 ? 'bien' : ''}">${v}</div><div class="sub">${nota}</div></div>`).join('');
+  const L = T.lotes || {}, dif = T.valor - T.invertido, f = T.fiscal[T.fiscal.length - 1], mes = T.meses[T.meses.length - 1];
+  const total = L.rentTotal, nLotes = L.nVentas || 0, eurLotes = total ? total.ganado : 0, nTodas = T.ventas.filter(v => !v.trozo).length;
+  const col = x => Math.abs(x) < 0.005 ? '' : x < 0 ? 'mal' : 'bien';
+  const linea3 = (nombre, x, p) => `<tr><th>${nombre}</th><td class="${col(x)}">${mas(x, 2)}</td><td class="${col(x)}">${p === null ? '' : masPct(p, 2)}</td></tr>`;
+  const deBot = (nombre, r) => linea3(nombre, r ? r.ganado : 0, r ? r.pct : 0);
+  const tarjeta = (nombre, valor, nota, clase = '') => `<div class="kpi ${clase}"><div class="label">${nombre}</div>${valor}<div class="sub">${nota}</div></div>`;
+  $('kpis').innerHTML = tarjeta('Capital actual / invertido', `<div class="value">${eur(T.valor)} <span class="de">/ ${eur(T.invertido)}</span></div>`, cuantos(T.aportaciones.length, 'ingreso', 'ingresos') + ' desde agosto')
+    + tarjeta('Ganancia trading', `<div class="value ${col(dif)}">${mas(dif, 2)}</div><div class="pct ${col(dif)}">${masPct(T.valor / T.invertido - 1)}</div>`, '')
+    + tarjeta('Ventas: ' + num(nTodas), `<table>${linea3(`${num(nLotes)} de lotes`, eurLotes, total ? total.pct : null)}${linea3(`${num(nTodas - nLotes)} antiguas`, T.ganado - eurLotes, null)}</table>`,
+      total && total.dias >= 1 ? `los lotes, ${masPct(total.pct / total.dias, 2)} al día` : '', 'ancha')
+    + tarjeta('Ganado', `<table>${deBot('Hoy', L.rentHoy)}${deBot(mes ? nombreMes(mes.fecha).split(' ')[0] : 'Este mes', L.rentMes)}${linea3('Total', T.ganado, T.ganado / T.invertido)}</table>`,
+      'hoy y mes: % del dinero trabajando · total: % de lo invertido', 'ancha')
+    + (f ? `<div class="kpi fila"><div class="label">Impuestos estimados ${f.anio}</div><div class="value">${eur(f.pagar, 2)}</div><div class="sub">solo tributa lo vendido</div></div>` : '');
 }
 
 function pintarEscalera() {
@@ -804,7 +812,7 @@ $('clave').addEventListener('keydown', e => { if (e.key === 'Enter') entrar(); }
 document.querySelectorAll('[data-ver]').forEach(b => { b.onclick = () => { verMeses = b.dataset.ver; pintarMeses(); }; });
 ponerTema(() => { if (T) pintar(); });
 let anchoAntes = innerWidth;
-addEventListener('resize', () => { if (T && innerWidth !== anchoAntes) { anchoAntes = innerWidth; pintarEscalera(); } });
+addEventListener('resize', () => { if (T && innerWidth !== anchoAntes) { anchoAntes = innerWidth; pintar(); } });
 if (conAcceso()) abrir();
 </script>
 </body>
