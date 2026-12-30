@@ -93,9 +93,13 @@ h3{font-size:16px;font-weight:500;margin-bottom:4px}
 .peldano.compra{stroke:var(--s2)}
 .peldano.elegido{stroke:var(--ink);stroke-width:6}
 .ahora{stroke:var(--ink);stroke-width:2;pointer-events:none}
-.marca{position:absolute;transform:translateY(-50%);font-size:15px;line-height:20px;white-space:nowrap;font-variant-numeric:tabular-nums}
+.marca{position:absolute;right:0;max-width:480px;display:grid;grid-template-columns:3.4em 1fr 1.2fr 1.2fr 7em;gap:8px;text-align:right;transform:translateY(-50%);font-size:15px;line-height:20px;white-space:nowrap;font-variant-numeric:tabular-nums}
 .marca span{color:var(--ink-dim);font-size:14px}
-.marca.precio{font-weight:600}
+.marca b{font-weight:400}.marca.proxima b{font-weight:600}
+.marca .nota{text-align:left}.marca .nombre{grid-column:3/-1;text-align:left;padding-left:12px}
+.marca.precio{display:block;text-align:left;font-weight:600}
+.marca .sube{font-style:normal;color:var(--bien)}
+.marca.cab{position:static;transform:none;margin-top:12px}
 .detalle{position:sticky;bottom:0;background:var(--panel);min-height:48px;padding:12px 0;border-top:1px solid var(--line)}
 .lista{list-style:none}
 .lista li{padding:10px 0;border-top:1px solid var(--line)}
@@ -130,6 +134,8 @@ summary{cursor:pointer;font-weight:500;margin-bottom:12px}
 @media (max-width:1080px){.kpis{grid-template-columns:repeat(2,1fr)}}
 @media (max-width:760px){
   .kpi.ancha{grid-column:1/-1}
+  .marca{grid-template-columns:3.4em 1fr 1.2fr 1.2fr;gap:4px}
+  .marca .nota{display:none}
   .menu{grid-template-columns:repeat(2,1fr)}
   .menu button{padding:12px}
   .menu b{font-size:15px}
@@ -376,6 +382,14 @@ function trailingFrenteAFija(ventas) {
   return { eur: real - fija, parte: real / fija - 1, ventas: v.length };
 }
 
+// Lo mínimo que deja un lote al venderse con el trailing: el bot no vende por debajo de compra x 1,011 (TRAILING_SUELO
+// en bot_lotes.py) y, si ya acompaña la subida, tampoco un 0,4 % por debajo de su stop. Ya sin las dos comisiones, en USDC.
+const SUELO = 1.011, MARGEN_STOP = 0.004, COMISION_LOTES = 0.0005;
+function gananciaMinima(l) {
+  const suelo = Math.min(l.venta, Math.round(l.compra * SUELO)), vende = l.stop ? Math.max(suelo, l.stop * (1 - MARGEN_STOP)) : suelo;
+  return l.btc * vende * (1 - COMISION_LOTES) - l.coste;
+}
+
 // ---------------------------------------------------------------- estrategia de lotes
 function estrategia(estado, ventas, lotesAbiertos, aportaciones, btcUsdc, tasa, hoy = new Date()) {
   const b = estado.bot;
@@ -388,7 +402,7 @@ function estrategia(estado, ventas, lotesAbiertos, aportaciones, btcUsdc, tasa, 
     const c = j >= 0 ? quedan.splice(j, 1)[0] : null;
     return { ...l, btc: c ? c.btc : (b.porCompra || 0) / l.compra, coste: c ? c.importe + c.comision : b.porCompra,
       dias: c ? (hoy - c.fecha) / DIA_MS : null, falta: l.venta / btcUsdc - 1 };
-  }).sort((x, y) => (y.stop > 0) - (x.stop > 0) || x.venta - y.venta);
+  }).map(l => ({ ...l, eur: l.coste * tasa, minimo: gananciaMinima(l) * tasa })).sort((x, y) => (y.stop > 0) - (x.stop > 0) || x.venta - y.venta);
   const enCompras = b.compras.length * b.porCompra;
   const trabajando = (enCompras + lotes.reduce((s, l) => s + l.btc * btcUsdc, 0)) * tasa;
   const alCoste = (enCompras + lotes.reduce((s, l) => s + l.coste, 0)) * tasa;
@@ -544,7 +558,7 @@ function opcionesGrafica(formato, extra = {}) {
 const linea = (label, data, color, guiones) => ({ label, data, borderColor: color, backgroundColor: color, borderWidth: guiones ? 1.5 : 2,
   borderDash: guiones ? [6, 4] : [], pointRadius: 0, pointHoverRadius: 4, tension: 0, spanGaps: true });
 
-if (typeof module !== 'undefined') module.exports = { montar, meses, rentabilidadMensual, trailingFrenteAFija, escalera, simular, impuesto, num, eur, mas, pct, masPct, parseNum, parseFecha };
+if (typeof module !== 'undefined') module.exports = { montar, meses, rentabilidadMensual, trailingFrenteAFija, gananciaMinima, escalera, simular, impuesto, num, eur, mas, pct, masPct, parseNum, parseFecha };
 </script>
 </head>
 <body>
