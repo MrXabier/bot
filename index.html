@@ -124,10 +124,9 @@ tr.total td,td b{font-weight:600}
 details{margin-top:20px;border-top:1px solid var(--line);padding-top:16px}
 summary{cursor:pointer;font-weight:500;margin-bottom:12px}
 
-#acceso,#ofrecer{position:fixed;inset:0;background:var(--bg);z-index:9;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px}
+#acceso{position:fixed;inset:0;background:var(--bg);z-index:9;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px}
 #acceso input{font:16px var(--sans);padding:12px 14px;border-radius:8px;border:1px solid var(--line);background:var(--panel);color:var(--ink);width:240px;text-align:center}
-#acceso .boton,#ofrecer .boton{width:240px}
-#ofrecer{padding:20px;text-align:center}#ofrecer h1{max-width:320px}#ofrecer .guia{max-width:300px;margin:0}
+#acceso .boton{width:240px}
 [hidden]{display:none!important}
 @media (max-width:1080px){.kpis{grid-template-columns:repeat(2,1fr)}}
 @media (max-width:760px){
@@ -524,7 +523,7 @@ const cuantos = (n, una, varias) => num(n) + ' ' + (n === 1 ? una : varias);
 // ---------------------------------------------------------------- página (tema, acceso y gráficas)
 const $ = id => document.getElementById(id);
 const css = v => getComputedStyle(document.documentElement).getPropertyValue(v).trim();
-const conAcceso = () => sessionStorage.getItem('bot-auth') === 'ok';
+const conAcceso = () => localStorage.getItem('bot-auth') === 'ok';
 
 function ponerTema(alCambiar) {
   const html = document.documentElement, b = $('tema');
@@ -562,18 +561,9 @@ if (typeof module !== 'undefined') module.exports = { montar, meses, rentabilida
 <body>
 <div id="acceso">
   <h1>Acceso privado</h1>
-  <button class="boton fuerte" id="con-huella" hidden>Entrar con la huella</button>
   <input type="password" id="clave" aria-label="Contraseña" placeholder="Contraseña" autocomplete="off">
   <button class="boton fuerte" id="entrar">Entrar</button>
   <div id="error-clave" class="mal" role="alert"></div>
-</div>
-
-<div id="ofrecer" hidden>
-  <h1>¿Entrar con la huella la próxima vez?</h1>
-  <p class="guia">Usa Face ID o Touch ID. La contraseña seguirá funcionando.</p>
-  <button class="boton fuerte" id="activar-huella">Activar</button>
-  <button class="boton" id="ahora-no">Ahora no</button>
-  <div id="error-huella" class="mal" role="alert"></div>
 </div>
 
 <div class="wrap" id="panel" hidden>
@@ -681,41 +671,10 @@ async function entrar() {
   const b = await crypto.subtle.digest('SHA-256', new TextEncoder().encode($('clave').value));
   const h = [...new Uint8Array(b)].map(x => x.toString(16).padStart(2, '0')).join('');
   if (h !== HUELLA) { $('error-clave').textContent = 'Contraseña incorrecta'; return; }
-  sessionStorage.setItem('bot-auth', 'ok');
-  if (await puedeHuella() && localStorage.getItem('bot-huella') !== 'si') { $('acceso').hidden = true; $('ofrecer').hidden = false; }
-  else abrir();
+  localStorage.setItem('bot-auth', 'ok');          // este navegador ya no la vuelve a pedir
+  abrir();
 }
-
-// Entrada con Face ID o Touch ID (passkey de iPhone y iPad). Es la misma puerta que la contraseña: no protege los datos del Sheet.
-const azar = n => crypto.getRandomValues(new Uint8Array(n));
-async function puedeHuella() {
-  const apple = /iPhone|iPad/.test(navigator.userAgent) || (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1);
-  try { return apple && !!window.PublicKeyCredential && await PublicKeyCredential.isUserVerifyingPlatformAuthenticatorAvailable(); }
-  catch (e) { return false; }
-}
-async function activarHuella() {
-  $('error-huella').textContent = '';
-  try {
-    await navigator.credentials.create({ publicKey: {
-      challenge: azar(32), rp: { name: 'Bot de Bitcoin' }, attestation: 'none', timeout: 60000,
-      user: { id: new TextEncoder().encode('panel-bot'), name: 'Bot de Bitcoin', displayName: 'Bot de Bitcoin' },
-      pubKeyCredParams: [{ type: 'public-key', alg: -7 }, { type: 'public-key', alg: -257 }],
-      authenticatorSelection: { authenticatorAttachment: 'platform', residentKey: 'required', requireResidentKey: true, userVerification: 'required' } } });
-    localStorage.setItem('bot-huella', 'si');
-    abrir();
-  } catch (e) { console.warn(e); $('error-huella').textContent = 'No se ha activado. Prueba otra vez o pulsa «Ahora no».'; }
-}
-async function entrarConHuella() {
-  $('error-clave').textContent = '';
-  try {
-    const c = await navigator.credentials.get({ publicKey: { challenge: azar(32), userVerification: 'required', timeout: 60000 } });
-    if (!(new Uint8Array(c.response.authenticatorData)[32] & 4)) throw new Error('sin verificar');      // bit 4: huella, cara o código comprobados
-    localStorage.setItem('bot-huella', 'si');
-    sessionStorage.setItem('bot-auth', 'ok');
-    abrir();
-  } catch (e) { console.warn(e); $('error-clave').textContent = 'No ha funcionado. Prueba otra vez o usa la contraseña.'; }
-}
-function abrir() { $('acceso').hidden = $('ofrecer').hidden = true; $('panel').hidden = false; cargar(); }
+function abrir() { $('acceso').hidden = true; $('panel').hidden = false; cargar(); }
 
 const fila = (celdas, clase = '') => `<tr class="${clase}">${celdas.map(c => `<td>${c}</td>`).join('')}</tr>`;
 const nombreMes = f => { const t = f.toLocaleDateString('es-ES', { month: 'long', year: 'numeric' }); return t[0].toUpperCase() + t.slice(1).replace(' de ', ' '); };
@@ -911,11 +870,8 @@ document.querySelectorAll('[data-ver]').forEach(b => { b.onclick = () => { verMe
 ponerTema(() => { if (T) pintar(); });
 let anchoAntes = innerWidth;
 addEventListener('resize', () => { if (T && innerWidth !== anchoAntes) { anchoAntes = innerWidth; pintar(); } });
-$('con-huella').addEventListener('click', entrarConHuella);
-$('activar-huella').addEventListener('click', activarHuella);
-$('ahora-no').addEventListener('click', abrir);
 if (conAcceso()) abrir();
-else if (localStorage.getItem('bot-huella') === 'si') puedeHuella().then(si => { $('con-huella').hidden = !si; });
+localStorage.removeItem('bot-huella');               // resto de la entrada con huella, quitada el 30-12-2026
 </script>
 </body>
 </html>
