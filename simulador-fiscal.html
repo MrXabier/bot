@@ -87,17 +87,17 @@ h3{font-size:16px;font-weight:500;margin-bottom:4px}
 .escalera svg{display:block}
 .escalera path{fill:none}
 .lateral{stroke:var(--line);stroke-width:4;stroke-linecap:round}
-.peldano{stroke-width:4;stroke-linecap:round}
+.peldano{stroke-linecap:round}
 .peldano.venta{stroke:var(--s1)}
 .peldano.subiendo{stroke:var(--bien)}
 .peldano.compra{stroke:var(--s2)}
-.peldano.elegido{stroke:var(--ink);stroke-width:6}
-.ahora{stroke:var(--ink);stroke-width:2;pointer-events:none}
+.peldano.elegido{stroke:var(--ink)}
 .marca{position:absolute;right:0;max-width:480px;display:grid;grid-template-columns:3.4em 1fr 1.2fr 1.2fr 7em;gap:8px;text-align:right;transform:translateY(-50%);font-size:15px;line-height:20px;white-space:nowrap;font-variant-numeric:tabular-nums}
 .marca span{color:var(--ink-dim);font-size:14px}
 .marca b{font-weight:400}.marca.proxima b{font-weight:600}
-.marca .nota{text-align:left}.marca .nombre{grid-column:3/-1;text-align:left;padding-left:12px}
-.marca.precio{display:block;text-align:left;font-weight:600}
+.marca .nota{text-align:left}
+.precio-ahora{position:absolute;left:0;right:0;height:40px;transform:translateY(-50%);display:flex;align-items:center;gap:8px;background:var(--panel2);border:1px solid var(--line);border-radius:8px;font-variant-numeric:tabular-nums}
+.precio-ahora b{font-size:18px;font-weight:600}.precio-ahora span{font-size:14px;color:var(--ink-dim)}
 .marca .sube{font-style:normal;color:var(--bien)}
 .marca.cab{position:static;transform:none;margin-top:12px}
 .detalle{position:sticky;bottom:0;background:var(--panel);min-height:48px;padding:12px 0;border-top:1px solid var(--line)}
@@ -445,17 +445,17 @@ function escalera(L, compras, precio) {
   const ventas = L.lotes.map(l => ({ tipo: l.stop ? 'subiendo' : 'venta', precio: l.stop || l.venta, lote: l }));
   const peldanos = [...ventas, ...compras.map(c => ({ tipo: 'compra', precio: c }))].sort((a, b) => b.precio - a.precio);
   const v = peldanos.filter(p => p.tipo === 'venta'), c = peldanos.filter(p => p.tipo === 'compra');
-  // todas las ventas llevan su precio; de las compras, la primera y la última
-  peldanos.forEach(p => { p.texto = p.tipo === 'subiendo' ? 'si baja' : ''; p.marcado = p.tipo !== 'compra'; });
+  // cada orden lleva su precio y su importe
+  peldanos.forEach(p => { p.texto = p.tipo === 'subiendo' ? 'si baja' : ''; p.eur = p.lote ? p.lote.eur : L.porCompra; });
   if (v.length) v[v.length - 1].texto = 'próxima venta';
-  if (c.length) { c[c.length - 1].texto = 'última compra'; c[0].texto = 'próxima compra'; c[0].marcado = c[c.length - 1].marcado = true; }
+  if (c.length) { c[c.length - 1].texto = 'última compra'; c[0].texto = 'próxima compra'; }
   // un peldaño por orden, en orden de precio y no a escala: así cabe el precio de cada venta
   const ahora = { precio, ahora: true }, k = peldanos.findIndex(p => p.precio <= precio), filas = peldanos.slice();
   filas.splice(k < 0 ? filas.length : k, 0, ahora);
-  const alto = p => p.ahora ? 36 : p.marcado ? 22 : 12;
+  const alto = p => p.ahora ? 56 : 26;
   let y = 0;
   filas.forEach(p => { p.y = y + alto(p) / 2; y += alto(p); });
-  return { alto: y, peldanos, marcas: peldanos.filter(p => p.marcado), yPrecio: ahora.y };
+  return { alto: y, peldanos, marcas: peldanos, yPrecio: ahora.y };
 }
 
 // ---------------------------------------------------------------- simulador
