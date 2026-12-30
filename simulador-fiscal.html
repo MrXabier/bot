@@ -127,9 +127,10 @@ tr.total td,td b{font-weight:600}
 details{margin-top:20px;border-top:1px solid var(--line);padding-top:16px}
 summary{cursor:pointer;font-weight:500;margin-bottom:12px}
 
-#acceso{position:fixed;inset:0;background:var(--bg);z-index:9;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px}
+#acceso,#ofrecer{position:fixed;inset:0;background:var(--bg);z-index:9;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px}
 #acceso input{font:16px var(--sans);padding:12px 14px;border-radius:8px;border:1px solid var(--line);background:var(--panel);color:var(--ink);width:240px;text-align:center}
-#acceso .boton{width:240px}
+#acceso .boton,#ofrecer .boton{width:240px}
+#ofrecer{padding:20px;text-align:center}#ofrecer h1{max-width:320px}#ofrecer .guia{max-width:300px;margin:0}
 [hidden]{display:none!important}
 @media (max-width:1080px){.kpis{grid-template-columns:repeat(2,1fr)}}
 @media (max-width:760px){
