@@ -696,16 +696,33 @@ const fechaCorta = f => f.toLocaleDateString('es-ES', { day: '2-digit', month: '
 const dias = d => d === null || d === undefined ? '—' : num(d, d < 10 ? 1 : 0);
 const cambiar = (nombre, config) => { if (graficas[nombre]) graficas[nombre].destroy(); graficas[nombre] = new Chart($('g-' + nombre), config); };
 
+// Se actualiza sola: al volver a la app y cada minuto mientras está a la vista (desde el icono del iPhone no se puede recargar).
+const CADA = 60000, abiertaDesde = Date.now();
+let pedido = 0, ultimoPedido = 0;
+function refrescar(alVolver) {
+  if (document.hidden || $('panel').hidden) return;
+  if (alVolver && Date.now() - abiertaDesde > 12 * 3600000 && navigator.onLine) return location.reload();   // coge también la versión nueva de la web
+  if (Date.now() - ultimoPedido >= (alVolver ? 5000 : CADA - 1000)) cargar();
+}
+
 async function cargar() {
+  const n = ++pedido;
+  ultimoPedido = Date.now();
   try {
-    T = await cargarTodo();
+    const nuevo = await cargarTodo();
+    if (n !== pedido) return;                        // ya hay otra petición más reciente
+    if (T && nuevo.estado.fecha < T.estado.fecha) return;      // Google a veces sirve una copia más vieja del Sheet
+    T = nuevo;
     $('contenido').hidden = false;
+    $('fallo').hidden = true;
     pintar();
   } catch (e) {
     console.error(e);
+    if (n !== pedido) return;
+    if (T) { pintarEstado(); return; }               // se quedan los últimos datos buenos, con su hora
     $('estado').textContent = 'Sin datos';
     $('fallo').hidden = false;
-    $('fallo').textContent = 'No he podido leer tus datos o los precios de Bitvavo. Espera un minuto y recarga la página.';
+    $('fallo').textContent = 'No he podido leer tus datos o los precios de Bitvavo. Lo vuelvo a intentar en un minuto.';
   }
 }
 
@@ -890,6 +907,9 @@ ponerTema(() => { if (T) pintar(); });
 let anchoAntes = innerWidth;
 addEventListener('resize', () => { if (T && innerWidth !== anchoAntes) { anchoAntes = innerWidth; pintar(); } });
 if (conAcceso()) abrir();
+document.addEventListener('visibilitychange', () => refrescar(true));
+addEventListener('pageshow', e => { if (e.persisted) refrescar(true); });
+setInterval(refrescar, 15000);
 localStorage.removeItem('bot-huella');               // resto de la entrada con huella, quitada el 30-12-2026
 </script>
 </body>
